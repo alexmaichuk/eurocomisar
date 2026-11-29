@@ -133,8 +133,16 @@
     .hero-actions {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 12px;
       margin-bottom: 36px;
+    }
+
+    #callStatusHint {
+      width: 100%;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
     }
 
     .hero-stats {
@@ -275,7 +283,7 @@
         <a href="#reviews">Відгуки</a>
         <a href="#contacts">Контакти</a>
       </nav>
-      <a href="tel:+380000000000" class="btn btn-primary">Викликати комісара</a>
+      <a href="tel:+380000000000" data-phone-link class="btn btn-primary">Викликати комісара</a>
     </div>
   </header>
 
@@ -289,8 +297,11 @@
           Допоможу грамотно зафіксувати обставини ДТП, зробити фотофіксацію, скласти схему та оформити європротокол без зайвої тяганини й втрати часу на місці події.
         </p>
         <div class="hero-actions">
-          <a href="tel:+380000000000" class="btn btn-primary">Зателефонувати зараз</a>
+          <a id="callNowBtn" href="tel:+380000000000" data-phone-link class="btn btn-primary">
+            Зателефонувати зараз
+          </a>
           <a href="#contacts" class="btn btn-outline">Написати / Уточнити деталі</a>
+          <div id="callStatusHint"></div>
         </div>
         <div class="hero-stats">
           <div class="stat">
@@ -358,7 +369,7 @@
               Актуальну ціну можна одразу уточнити телефоном або в повідомленні перед виїздом — без прихованих доплат.
             </p>
             <div style="margin-top:20px;">
-              <a href="tel:+380000000000" class="btn btn-primary">Дізнатися вартість</a>
+              <a href="tel:+380000000000" data-phone-link class="btn btn-primary">Дізнатися вартість</a>
             </div>
           </div>
         </div>
@@ -410,8 +421,8 @@
         <div class="grid-3">
           <div class="card">
             <h3>Телефон</h3>
-            <p><a href="tel:+380000000000">+38 (000) 000-00-00</a></p>
-            <p style="margin-top:6px; font-size:12px;">Замініть на ваш робочий номер</p>
+            <p><a href="tel:+380000000000" data-phone-link data-phone-text>+38 (000) 000-00-00</a></p>
+            <p style="margin-top:6px; font-size:12px;">Замініть на ваш робочий номер у CONFIG</p>
           </div>
           <div class="card">
             <h3>Локація</h3>
@@ -420,7 +431,7 @@
           </div>
           <div class="card">
             <h3>Пошта та месенджери</h3>
-            <p><a href="mailto:your-email@example.com">your-email@example.com</a></p>
+            <p><a href="mailto:your-email@example.com" data-email-link>your-email@example.com</a></p>
             <p style="margin-top:6px; font-size:12px;">Додайте свій Telegram або Viber за потреби</p>
           </div>
         </div>
@@ -434,5 +445,66 @@
       <div>Оформлення ДТП по європротоколу у Львові</div>
     </div>
   </footer>
+
+  <script>
+    const CONFIG = {
+      phoneDisplay: '+38 (000) 000-00-00',
+      phoneHref: '+380000000000',
+      email: 'your-email@example.com',
+      workStartHour: 8,
+      workEndHour: 22
+    };
+
+    function applyContacts() {
+      document.querySelectorAll('[data-phone-link]').forEach(el => {
+        el.href = `tel:${CONFIG.phoneHref}`;
+        el.dataset.phone = CONFIG.phoneDisplay;
+      });
+      document.querySelectorAll('[data-phone-text]').forEach(el => {
+        el.textContent = CONFIG.phoneDisplay;
+      });
+      document.querySelectorAll('[data-email-link]').forEach(el => {
+        el.href = `mailto:${CONFIG.email}`;
+        el.textContent = CONFIG.email;
+      });
+    }
+
+    function updateCallButton() {
+      const btn = document.getElementById('callNowBtn');
+      const hint = document.getElementById('callStatusHint');
+      if (!btn) return;
+
+      const hour = new Date().getHours();
+      const isDaytime = hour >= CONFIG.workStartHour && hour < CONFIG.workEndHour;
+
+      if (isDaytime) {
+        btn.textContent = `📞 Зателефонувати зараз (${CONFIG.phoneDisplay})`;
+        btn.style.background = '#f97316';
+        if (hint) hint.textContent = 'На зв’язку — швидка відповідь по телефону';
+      } else {
+        btn.textContent = `🌙 Терміновий виклик (${CONFIG.phoneDisplay})`;
+        btn.style.background = '#ea580c';
+        if (hint) hint.textContent = 'Нічний / черговий режим — телефонуйте, якщо потрібна допомога зараз';
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('#callNowBtn');
+      if (!btn) return;
+
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      if (!isMobile && navigator.clipboard) {
+        navigator.clipboard.writeText(CONFIG.phoneDisplay).catch(() => {});
+        const hint = document.getElementById('callStatusHint');
+        if (hint) {
+          hint.textContent = `Номер ${CONFIG.phoneDisplay} скопійовано — можна набрати вручну або через застосунок`;
+        }
+      }
+    });
+
+    applyContacts();
+    updateCallButton();
+    setInterval(updateCallButton, 60000);
+  </script>
 </body>
 </html>
