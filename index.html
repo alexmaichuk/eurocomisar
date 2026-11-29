@@ -3,2758 +3,350 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BeFast CRM — Оренда електроскутерів</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <title>BeFast Львів — Оренда електроскутерів та сервіс</title>
   <style>
     :root {
-      --sidebar-bg: #111317;
-      --sidebar-hover: #1e2229;
-      --sidebar-active: #272b33;
-      --bg-main: #f4f5f7;
-      --surface: #ffffff;
-      --border: #e5e7eb;
-      --text-main: #111827;
-      --text-muted: #6b7280;
+      --bg: #0f1115;
+      --surface: #171a21;
+      --card: #1e232d;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
       --accent: #f97316;
       --accent-hover: #ea580c;
-      --accent-soft: #fff7ed;
-      --blue: #0284c7;
-      --blue-soft: #e0f2fe;
-      --green: #16a34a;
-      --green-soft: #dcfce7;
-      --red: #dc2626;
-      --red-soft: #fee2e2;
-      --amber: #d97706;
-      --amber-soft: #fef3c7;
-      --radius: 12px;
-      --shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+      --border: rgba(255, 255, 255, 0.08);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background: var(--bg-main);
-      color: var(--text-main);
-      display: flex;
-      min-height: 100vh;
-      font-size: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
     }
 
-    /* Sidebar */
-    .sidebar {
-      width: 245px;
-      background: var(--sidebar-bg);
-      color: #d1d5db;
-      display: flex;
-      flex-direction: column;
-      flex-shrink: 0;
-      user-select: none;
+    a { color: inherit; text-decoration: none; }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 20px;
     }
 
-    .brand {
-      padding: 20px 18px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    }
-
-    .brand-logo {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, var(--accent) 0%, #fb923c 100%);
-      color: #fff;
-      font-weight: 800;
-      font-size: 16px;
-      display: grid;
-      place-items: center;
-      box-shadow: 0 4px 12px rgba(249, 115, 22, 0.35);
-    }
-
-    .brand-title { color: #fff; font-weight: 800; font-size: 16px; letter-spacing: -0.02em; }
-    .brand-sub { font-size: 11px; color: #9ca3af; }
-
-    .nav-scroll { padding: 14px 10px; flex: 1; overflow-y: auto; }
-
-    .nav-group {
-      font-size: 10px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: #6b7280;
-      padding: 14px 12px 6px;
-    }
-
-    .nav-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 12px;
-      border-radius: 8px;
-      cursor: pointer;
-      color: #d1d5db;
-      font-weight: 500;
-      margin-bottom: 2px;
-      transition: all 0.15s;
-    }
-
-    .nav-item:hover { background: var(--sidebar-hover); color: #fff; }
-    .nav-item.active { background: var(--sidebar-active); color: var(--accent); font-weight: 600; }
-    .nav-left { display: flex; align-items: center; gap: 10px; }
-
-    .nav-badge {
-      background: rgba(255, 255, 255, 0.1);
-      color: #e5e7eb;
-      font-size: 11px;
-      padding: 2px 7px;
-      border-radius: 999px;
-      font-weight: 600;
-    }
-
-    .nav-item.active .nav-badge { background: rgba(249, 115, 22, 0.2); color: #fdba74; }
-
-    .sidebar-footer {
-      padding: 14px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      font-size: 12px;
-      color: #9ca3af;
-    }
-
-    /* Main Content */
-    .main-wrap { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-
-    .topbar {
-      height: 62px;
-      background: var(--surface);
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(15, 17, 21, 0.9);
+      backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
-      padding: 0 24px;
+    }
+
+    .nav-wrap {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      height: 68px;
       gap: 16px;
     }
 
-    .global-search {
+    .logo {
+      font-weight: 800;
+      font-size: 20px;
+      letter-spacing: -0.02em;
+    }
+
+    .logo span { color: var(--accent); }
+
+    .nav-links {
       display: flex;
-      align-items: center;
-      background: var(--bg-main);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0 12px;
-      width: 340px;
-      max-width: 100%;
+      gap: 24px;
+      font-size: 14px;
+      color: var(--muted);
     }
 
-    .global-search input {
-      border: none;
-      background: transparent;
-      padding: 8px;
-      width: 100%;
-      outline: none;
-      font-family: inherit;
-      font-size: 13px;
-    }
+    .nav-links a:hover { color: var(--text); }
 
-    .topbar-right { display: flex; align-items: center; gap: 12px; }
-
-    .location-pill {
-      background: var(--bg-main);
-      border: 1px solid var(--border);
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--text-muted);
-    }
-
-    .location-pill strong { color: var(--text-main); }
-
-    .btn-ghost {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text-main);
-      padding: 7px 12px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
+    .btn {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      transition: background 0.15s;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      border: none;
+      transition: 0.2s;
     }
-
-    .btn-ghost:hover { background: var(--bg-main); }
 
     .btn-primary {
       background: var(--accent);
       color: #fff;
-      border: none;
-      padding: 9px 16px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: background 0.15s;
-      box-shadow: 0 2px 6px rgba(249, 115, 22, 0.25);
     }
 
     .btn-primary:hover { background: var(--accent-hover); }
 
-    .btn-success {
-      background: var(--green);
-      color: #fff;
-      border: none;
-      padding: 9px 14px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .btn-danger {
-      background: var(--red);
-      color: #fff;
-      border: none;
-      padding: 9px 14px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .user-chip {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding-left: 8px;
-      border-left: 1px solid var(--border);
-    }
-
-    .avatar {
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      background: #f59e0b;
-      color: #fff;
-      font-weight: 700;
-      display: grid;
-      place-items: center;
-      font-size: 13px;
-    }
-
-    /* Page body */
-    .page-content { padding: 24px 28px; max-width: 1520px; width: 100%; }
-
-    .page-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 18px;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
-    .page-title { display: flex; align-items: baseline; gap: 10px; }
-    .page-title h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
-    .page-count { color: var(--text-muted); font-size: 15px; font-weight: 500; }
-
-    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-
-    .view-switcher {
-      display: inline-flex;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 3px;
-    }
-
-    .view-mode-btn {
-      border: none;
+    .btn-outline {
       background: transparent;
-      padding: 6px 12px;
-      border-radius: 6px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-muted);
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.15s;
+      color: var(--text);
+      border: 1px solid var(--border);
     }
 
-    .view-mode-btn.active {
-      background: var(--bg-main);
-      color: var(--text-main);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-    }
+    .btn-outline:hover { background: var(--card); }
 
-    /* Sub-tabs */
-    .tabs-bar {
-      display: flex;
-      align-items: center;
-      gap: 22px;
+    /* Hero */
+    .hero {
+      padding: 72px 0 56px;
       border-bottom: 1px solid var(--border);
-      margin-bottom: 18px;
-      overflow-x: auto;
     }
 
-    .tab-btn {
-      padding: 10px 2px;
+    .badge {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(249, 115, 22, 0.14);
+      color: #fb923c;
       font-size: 13px;
       font-weight: 600;
-      color: var(--text-muted);
-      border-bottom: 2px solid transparent;
-      cursor: pointer;
-      white-space: nowrap;
-      display: flex;
-      align-items: center;
-      gap: 6px;
+      margin-bottom: 18px;
     }
 
-    .tab-btn:hover { color: var(--text-main); }
-    .tab-btn.active { color: var(--text-main); border-bottom-color: var(--accent); }
-
-    .tab-count {
-      background: #e5e7eb;
-      color: #374151;
-      font-size: 11px;
-      padding: 1px 6px;
-      border-radius: 999px;
+    .hero h1 {
+      font-size: clamp(32px, 5vw, 52px);
+      line-height: 1.15;
+      font-weight: 800;
+      max-width: 780px;
+      margin-bottom: 18px;
     }
 
-    /* Filter toolbar */
-    .toolbar {
+    .hero p {
+      color: var(--muted);
+      font-size: 17px;
+      max-width: 640px;
+      margin-bottom: 28px;
+    }
+
+    .hero-actions {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 16px;
       flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 36px;
     }
 
-    .search-box {
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+    }
+
+    .stat {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0 12px;
-      display: flex;
-      align-items: center;
-      width: 300px;
-      max-width: 100%;
+      border-radius: 14px;
+      padding: 18px;
     }
 
-    .search-box input {
-      border: none;
-      padding: 8px;
-      width: 100%;
-      outline: none;
-      font-family: inherit;
-      font-size: 13px;
+    .stat strong {
+      display: block;
+      font-size: 22px;
+      color: var(--accent);
+      margin-bottom: 4px;
     }
 
-    /* Table Card */
+    .stat span { color: var(--muted); font-size: 13px; }
+
+    /* Sections */
+    section { padding: 64px 0; border-bottom: 1px solid var(--border); }
+
+    .section-title {
+      font-size: 30px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .section-sub {
+      color: var(--muted);
+      margin-bottom: 32px;
+      max-width: 620px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+    }
+
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      overflow: hidden;
-    }
-
-    .table-wrap { overflow-x: auto; }
-
-    table { width: 100%; border-collapse: collapse; text-align: left; }
-
-    th {
-      background: #f9fafb;
-      padding: 12px 14px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-muted);
-      border-bottom: 1px solid var(--border);
-      white-space: nowrap;
-    }
-
-    td {
-      padding: 13px 14px;
-      border-bottom: 1px solid var(--border);
-      vertical-align: middle;
-    }
-
-    tr:last-child td { border-bottom: none; }
-    tbody tr:hover { background: #fafafa; }
-
-    .rental-id { font-weight: 700; color: var(--text-main); }
-    .rental-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
-    .client-name { font-weight: 600; color: var(--text-main); }
-
-    .client-meta {
-      font-size: 12px;
-      color: var(--blue);
-      margin-top: 2px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .bike-pill { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text-main); }
-    .bike-spec { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
-
-    .week-tag {
-      display: inline-block;
-      margin-top: 4px;
-      padding: 2px 8px;
-      border-radius: 6px;
-      font-size: 11px;
-      font-weight: 700;
-      background: #eef2ff;
-      color: #3730a3;
-    }
-
-    .week-tag.unpaid {
-      background: var(--amber-soft);
-      color: var(--amber);
-    }
-
-    .pay-date-main { font-weight: 700; color: var(--text-main); font-size: 13px; }
-    .pay-date-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
-    .pay-date-alert { color: var(--red); font-weight: 700; }
-
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 4px 10px;
-      border-radius: 6px;
-      font-size: 12px;
-      font-weight: 600;
-      white-space: nowrap;
-    }
-
-    .badge-active { background: var(--blue-soft); color: var(--blue); }
-    .badge-overdue { background: var(--red-soft); color: var(--red); }
-    .badge-pending { background: var(--amber-soft); color: var(--amber); }
-    .badge-done { background: #f3f4f6; color: #4b5563; }
-    .badge-free { background: var(--green-soft); color: var(--green); }
-    .badge-transfer { background: var(--accent-soft); color: var(--accent-hover); }
-
-    .amount { font-weight: 700; font-size: 14px; white-space: nowrap; }
-    .amount-plus { color: var(--green); font-weight: 700; white-space: nowrap; }
-    .amount-minus { color: var(--red); font-weight: 700; white-space: nowrap; }
-    .amount-sub { font-size: 11px; color: var(--text-muted); font-weight: 400; margin-top: 2px; }
-
-    .actions-cell { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
-
-    .icon-btn {
-      border: 1px solid var(--border);
-      background: #fff;
-      padding: 5px 9px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-main);
-      white-space: nowrap;
-    }
-
-    .icon-btn:hover { background: #f3f4f6; }
-    .icon-btn.success { color: var(--green); border-color: #bbf7d0; background: #f0fdf4; }
-    .icon-btn.danger { color: var(--red); border-color: #fecaca; background: #fef2f2; }
-
-    /* Wallets / Accounts Grid */
-    .wallets-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-      gap: 14px;
-      margin-bottom: 22px;
-    }
-
-    .wallet-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px 18px;
-      box-shadow: var(--shadow);
-    }
-
-    .wallet-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    .wallet-name { font-weight: 700; font-size: 14px; }
-    .wallet-balance { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
-    .wallet-note { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
-
-    /* Financial Model Layout */
-    .fm-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; margin-top: 18px; }
-
-    .fm-box {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px;
-      box-shadow: var(--shadow);
-    }
-
-    .fm-box h3 { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
-    .fm-sub { font-size: 12px; color: var(--text-muted); margin-bottom: 16px; }
-
-    .fm-row-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 0;
-      border-bottom: 1px solid var(--border);
-      gap: 12px;
-    }
-
-    .fm-row-item:last-child { border-bottom: none; }
-
-    .fm-summary-line {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 10px 12px;
-      border-radius: 8px;
-      background: var(--bg-main);
-      margin-bottom: 8px;
-      font-size: 13px;
-    }
-
-    .fm-summary-line.highlight {
-      background: var(--accent-soft);
-      border: 1px solid #fed7aa;
-      font-weight: 700;
-    }
-
-    /* RENTAL TIMELINE CALENDAR */
-    .cal-controls {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px 18px;
-      background: #f9fafb;
-      border-bottom: 1px solid var(--border);
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
-    .cal-nav { display: flex; align-items: center; gap: 8px; }
-    .cal-range-title { font-weight: 700; font-size: 14px; min-width: 170px; text-align: center; }
-
-    .cal-legend {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      font-size: 12px;
-      color: var(--text-muted);
-      flex-wrap: wrap;
-    }
-
-    .legend-item { display: flex; align-items: center; gap: 6px; }
-    .legend-dot { width: 10px; height: 10px; border-radius: 3px; }
-    .cal-scroll { overflow-x: auto; position: relative; }
-    .cal-grid { display: grid; min-width: 1180px; }
-
-    .cal-corner {
-      position: sticky;
-      left: 0;
-      z-index: 15;
-      background: #f9fafb;
-      padding: 10px 14px;
-      font-weight: 700;
-      font-size: 12px;
-      color: var(--text-muted);
-      border-right: 1px solid var(--border);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-    }
-
-    .cal-day-head {
-      padding: 8px 4px;
-      text-align: center;
-      border-right: 1px solid #f1f5f9;
-      border-bottom: 1px solid var(--border);
-      background: #f9fafb;
-      font-size: 11px;
-    }
-
-    .cal-day-head.today { background: var(--accent-soft); color: var(--accent-hover); font-weight: 700; }
-    .cal-day-head.weekend { background: #f3f4f6; }
-    .cal-day-num { font-size: 13px; font-weight: 700; color: var(--text-main); }
-    .cal-day-head.today .cal-day-num { color: var(--accent-hover); }
-
-    .cal-bike-col {
-      position: sticky;
-      left: 0;
-      z-index: 10;
-      background: var(--surface);
-      padding: 12px 14px;
-      border-right: 1px solid var(--border);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 3px;
-    }
-
-    .cal-bike-title { font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-    .cal-bike-sub { font-size: 11px; color: var(--text-muted); }
-
-    .cal-track { position: relative; display: grid; border-bottom: 1px solid var(--border); min-height: 64px; align-items: center; }
-
-    .cal-cell { height: 100%; border-right: 1px solid #f1f5f9; cursor: pointer; transition: background 0.1s; }
-    .cal-cell:hover { background: #fff7ed; }
-    .cal-cell.today { background: rgba(249, 115, 22, 0.06); }
-
-    .cal-bar {
-      position: relative;
-      z-index: 5;
-      margin: 6px 3px;
-      padding: 6px 10px;
-      border-radius: 8px;
-      font-size: 12px;
-      line-height: 1.25;
-      cursor: pointer;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08);
-      border-left: 4px solid;
-      transition: transform 0.12s, box-shadow 0.12s;
-    }
-
-    .cal-bar:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14); z-index: 8; }
-    .cal-bar.active { background: #e0f2fe; border-left-color: #0284c7; color: #0c4a6e; }
-    .cal-bar.overdue { background: #fee2e2; border-left-color: #dc2626; color: #7f1d1d; }
-    .cal-bar.pending { background: #fef3c7; border-left-color: #d97706; color: #78350f; }
-    .cal-bar.done { background: #f3f4f6; border-left-color: #6b7280; color: #374151; opacity: 0.85; }
-    .cal-bar-client { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
-    .cal-bar-dates { font-size: 11px; opacity: 0.9; overflow: hidden; text-overflow: ellipsis; }
-
-    /* Dashboard KPIs */
-    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 22px; }
-
-    .kpi-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px 20px;
-      box-shadow: var(--shadow);
-    }
-
-    .kpi-label { color: var(--text-muted); font-size: 12px; font-weight: 600; margin-bottom: 8px; }
-    .kpi-value { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
-    .kpi-foot { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
-
-    /* Fleet Grid */
-    .fleet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
-
-    .bike-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px;
-      box-shadow: var(--shadow);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 14px;
-    }
-
-    .bike-card-top { display: flex; justify-content: space-between; align-items: flex-start; }
-    .bike-card h3 { font-size: 16px; font-weight: 700; }
-    .bike-meta-list { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-muted); }
-
-    /* Modal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(17, 24, 39, 0.55);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 200;
-      padding: 16px;
-    }
-
-    .modal-backdrop.open { display: flex; }
-
-    .modal {
-      background: var(--surface);
       border-radius: 16px;
-      width: 100%;
-      max-width: 540px;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
-      overflow: hidden;
+      padding: 24px;
     }
 
-    .modal-head {
-      padding: 18px 22px;
-      border-bottom: 1px solid var(--border);
+    .step-num {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: rgba(249, 115, 22, 0.16);
+      color: var(--accent);
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      margin-bottom: 14px;
+    }
+
+    .card h3 { font-size: 18px; margin-bottom: 8px; }
+    .card p { color: var(--muted); font-size: 14px; }
+
+    .price {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--accent);
+      margin: 14px 0;
+    }
+
+    /* Footer */
+    footer {
+      padding: 40px 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .footer-wrap {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .modal-head h2 { font-size: 17px; font-weight: 700; }
-    .close-btn { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--text-muted); }
-    .modal-body { padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; }
-    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .field { display: flex; flex-direction: column; gap: 5px; }
-    .field label { font-size: 12px; font-weight: 600; color: #374151; }
-
-    .field input, .field select, .field textarea {
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 9px 11px;
-      font-family: inherit;
-      font-size: 13px;
-      outline: none;
-    }
-
-    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); }
-
-    .calc-hint {
-      background: var(--accent-soft);
-      border: 1px solid #fed7aa;
-      color: #9a3412;
-      padding: 10px 12px;
-      border-radius: 8px;
-      font-size: 12px;
-      line-height: 1.45;
-    }
-
-    .modal-foot {
-      padding: 14px 22px;
-      background: #f9fafb;
-      border-top: 1px solid var(--border);
-      display: flex;
-      justify-content: flex-end;
-      gap: 10px;
       flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 16px;
     }
 
-    .empty-state { text-align: center; padding: 48px 20px; color: var(--text-muted); }
-    .hidden { display: none !important; }
-
-    @media (max-width: 960px) { .fm-grid { grid-template-columns: 1fr; } }
-
-    @media (max-width: 900px) {
-      body { flex-direction: column; }
-      .sidebar { width: 100%; }
-      .nav-scroll { display: flex; overflow-x: auto; gap: 6px; padding: 10px; }
-      .nav-group, .sidebar-footer { display: none; }
-      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-      .global-search, .location-pill { display: none; }
+    @media (max-width: 768px) {
+      .nav-links { display: none; }
     }
   </style>
 </head>
 <body>
-
-  <!-- ЛІВЕ МЕНЮ -->
-  <aside class="sidebar">
-    <div class="brand">
-      <div class="brand-logo">BF</div>
-      <div>
-        <div class="brand-title">BeFast CRM</div>
-        <div class="brand-sub">Оренда електроскутерів</div>
-      </div>
+  <header>
+    <div class="container nav-wrap">
+      <a href="#" class="logo">Be<span>Fast</span> Львів</a>
+      <nav class="nav-links">
+        <a href="#steps">Як працює</a>
+        <a href="#services">Послуги</a>
+        <a href="#contacts">Контакти</a>
+      </nav>
+      <a href="tel:+380000000000" class="btn btn-primary">Зателефонувати</a>
     </div>
+  </header>
 
-    <div class="nav-scroll">
-      <div class="nav-item" data-view="dashboard" onclick="switchView('dashboard')">
-        <span class="nav-left">📊 Дашборд</span>
-      </div>
-
-      <div class="nav-group">Операції</div>
-      <div class="nav-item active" data-view="rentals" onclick="switchView('rentals')">
-        <span class="nav-left">⚡ Оренди</span>
-        <span class="nav-badge" id="navRentalsCount">0</span>
-      </div>
-      <div class="nav-item" data-view="clients" onclick="switchView('clients')">
-        <span class="nav-left">👤 Клієнти</span>
-        <span class="nav-badge" id="navClientsCount">0</span>
-      </div>
-
-      <div class="nav-group">Парк</div>
-      <div class="nav-item" data-view="bikes" onclick="switchView('bikes')">
-        <span class="nav-left">🛵 Скутери</span>
-        <span class="nav-badge" id="navBikesCount">0</span>
-      </div>
-      <div class="nav-item" data-view="service" onclick="switchView('service')">
-        <span class="nav-left">🔧 Сервіс / ТО</span>
-      </div>
-
-      <div class="nav-group">Фінанси</div>
-      <div class="nav-item" data-view="finance" onclick="switchView('finance')">
-        <span class="nav-left">💰 Каса та виторг</span>
-      </div>
-    </div>
-
-    <div class="sidebar-footer">
-      Крок оренди: 7 днів. Дані зберігаються в браузері.
-    </div>
-  </aside>
-
-  <!-- ОСНОВНА ЧАСТИНА -->
-  <div class="main-wrap">
-    <header class="topbar">
-      <div class="global-search">
-        <span>🔍</span>
-        <input type="text" id="topSearchInput" placeholder="Пошук клієнта, телефону, скутера..." oninput="handleGlobalSearch(this.value)">
-      </div>
-
-      <div class="topbar-right">
-        <div class="location-pill">Точка: <strong>Львів • Шевченківський р-н</strong></div>
-        <button class="btn-ghost" onclick="exportBackup()" title="Завантажити резервну копію бази">⬇️ Експорт</button>
-        <label class="btn-ghost" style="cursor:pointer;" title="Відновити базу з файлу">
-          ⬆️ Імпорт
-          <input type="file" accept=".json" style="display:none" onchange="importBackup(event)">
-        </label>
-        <div class="user-chip">
-          <div class="avatar">ОМ</div>
-          <div style="font-size:12px; line-height:1.2;">
-            <strong>Олександр</strong><br>
-            <span style="color:var(--text-muted)">Власник</span>
+  <main>
+    <section class="hero">
+      <div class="container">
+        <div class="badge">Львів • Щодня без вихідних</div>
+        <h1>Швидка оренда електроскутерів та сервіс у Львові</h1>
+        <p>
+          Готові до роботи скутери для кур’єрів та міста, прозорі умови і швидкий зв’язок без зайвої тяганини.
+        </p>
+        <div class="hero-actions">
+          <a href="#contacts" class="btn btn-primary">Оформити бронь</a>
+          <a href="#services" class="btn btn-outline">Переглянути варіанти</a>
+        </div>
+        <div class="hero-stats">
+          <div class="stat">
+            <strong>7 днів</strong>
+            <span>Зручний тижневий цикл оренди</span>
+          </div>
+          <div class="stat">
+            <strong>Швидко</strong>
+            <span>Оперативний зв’язок та видача</span>
+          </div>
+          <div class="stat">
+            <strong>Львів</strong>
+            <span>Локація та підтримка на місці</span>
           </div>
         </div>
       </div>
-    </header>
+    </section>
 
-    <main class="page-content">
-
-      <!-- 1. ОРЕНДИ -->
-      <section id="view-rentals">
-        <div class="page-header">
-          <div class="page-title">
-            <h1>Оренди</h1>
-            <span class="page-count" id="rentalsHeaderCount">0</span>
-          </div>
-          <div class="header-actions">
-            <div class="view-switcher">
-              <button class="view-mode-btn active" id="btnModeTable" onclick="setRentalsDisplayMode('table')">☰ Таблиця</button>
-              <button class="view-mode-btn" id="btnModeCalendar" onclick="setRentalsDisplayMode('calendar')">📅 Календар</button>
-            </div>
-            <button class="btn-primary" onclick="openRentalModal()">+ Нова оренда</button>
-          </div>
-        </div>
-
-        <div id="rentalsTableContainer">
-          <div class="tabs-bar">
-            <div class="tab-btn active" data-tab="all" onclick="setRentalTab('all')">
-              Всі записи <span class="tab-count" id="tabCountAll">0</span>
-            </div>
-            <div class="tab-btn" data-tab="active" onclick="setRentalTab('active')">
-              Активні <span class="tab-count" id="tabCountActive">0</span>
-            </div>
-            <div class="tab-btn" data-tab="overdue" onclick="setRentalTab('overdue')">
-              Прострочені / Оплата сьогодні <span class="tab-count" id="tabCountOverdue">0</span>
-            </div>
-            <div class="tab-btn" data-tab="pending" onclick="setRentalTab('pending')">
-              Чекають оплати <span class="tab-count" id="tabCountPending">0</span>
-            </div>
-            <div class="tab-btn" data-tab="done" onclick="setRentalTab('done')">
-              Завершені <span class="tab-count" id="tabCountDone">0</span>
-            </div>
-          </div>
-
-          <div class="toolbar">
-            <div class="search-box">
-              <span>🔎</span>
-              <input type="text" id="rentalFilterInput" placeholder="ПІБ, Telegram, номер договору або скутер..." oninput="renderRentals()">
-            </div>
-            <div style="font-size:12px; color:var(--text-muted);">
-              Здаємо по <strong>7 днів</strong> • Натисни <strong>«+1 тиж. (7 дн.)»</strong> для оплати наступного тижня
-            </div>
-          </div>
-
+    <section id="steps">
+      <div class="container">
+        <h2 class="section-title">Як усе відбувається</h2>
+        <p class="section-sub">Три прості кроки від першого звернення до виїзду на маршрут.</p>
+        <div class="grid-3">
           <div class="card">
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Оренда</th>
-                    <th>Клієнт (Кур'єр)</th>
-                    <th>Скутер / Оплачений тиждень</th>
-                    <th>Початок / Термін</th>
-                    <th>День оплати / Повернення</th>
-                    <th>Статус</th>
-                    <th>Сума</th>
-                    <th style="text-align:right;">Дії</th>
-                  </tr>
-                </thead>
-                <tbody id="rentalsTableBody"></tbody>
-              </table>
-            </div>
+            <div class="step-num">1</div>
+            <h3>Зв’язок та бронь</h3>
+            <p>Напиши або зателефонуй, щоб уточнити наявність вільного скутера чи послуги на потрібну дату.</p>
           </div>
-        </div>
-
-        <div id="rentalsCalendarContainer" class="hidden">
           <div class="card">
-            <div class="cal-controls">
-              <div class="cal-nav">
-                <button class="btn-ghost" onclick="shiftCalendar(-7)">◀ −7 дн.</button>
-                <button class="btn-ghost" onclick="resetCalendarToday()">Сьогодні</button>
-                <button class="btn-ghost" onclick="shiftCalendar(7)">+7 дн. ▶</button>
-                <div class="cal-range-title" id="calRangeTitle">—</div>
-              </div>
-              <div class="cal-legend">
-                <span class="legend-item"><span class="legend-dot" style="background:#0284c7;"></span> Активна</span>
-                <span class="legend-item"><span class="legend-dot" style="background:#dc2626;"></span> Оплата сьогодні / Прострочена</span>
-                <span class="legend-item"><span class="legend-dot" style="background:#d97706;"></span> Чекає оплати</span>
-                <span style="color:var(--text-main); font-weight:500;">💡 Клікни по вільній даті, щоб оформити скутер</span>
-              </div>
-            </div>
-            <div class="cal-scroll">
-              <div class="cal-grid" id="rentalCalendarGrid"></div>
-            </div>
+            <div class="step-num">2</div>
+            <h3>Перевірка та видача</h3>
+            <p>Узгоджуємо умови, перевіряємо технічний стан і швидко передаємо техніку в роботу.</p>
           </div>
-        </div>
-      </section>
-
-      <!-- 2. ДАШБОРД -->
-      <section id="view-dashboard" class="hidden">
-        <div class="page-header">
-          <div class="page-title"><h1>Дашборд</h1></div>
-          <button class="btn-primary" onclick="openRentalModal()">+ Нова оренда</button>
-        </div>
-
-        <div class="kpi-grid">
-          <div class="kpi-card">
-            <div class="kpi-label">АКТИВНИХ ОРЕНД</div>
-            <div class="kpi-value" id="kpiActiveRentals">0</div>
-            <div class="kpi-foot" id="kpiFleetUtil">З 0 скутерів у парку</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label">ВІЛЬНІ СКУТЕРИ</div>
-            <div class="kpi-value" style="color:var(--green);" id="kpiFreeBikes">0</div>
-            <div class="kpi-foot">Готові до видачі</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label">ПОТРЕБУЮТЬ ОПЛАТИ / ПРОСТРОЧЕНІ</div>
-            <div class="kpi-value" style="color:var(--red);" id="kpiAlertRentals">0</div>
-            <div class="kpi-foot">Контроль оплати наприкінці тижня</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label">ЗАГАЛЬНИЙ БАЛАНС РАХУНКІВ</div>
-            <div class="kpi-value" id="kpiTotalBalance">0 ₴</div>
-            <div class="kpi-foot" id="kpiDepositHeld">Застав на руках: 0 ₴</div>
-          </div>
-        </div>
-
-        <div class="card" style="padding:20px;">
-          <h3 style="margin-bottom:14px; font-size:16px;">Найближчі дні оплати та повернення</h3>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Договір</th>
-                  <th>Клієнт</th>
-                  <th>Скутер / Тиждень</th>
-                  <th>День оплати</th>
-                  <th>Залишилось</th>
-                  <th>Сума</th>
-                </tr>
-              </thead>
-              <tbody id="dashboardUpcomingBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- 3. СКУТЕРИ -->
-      <section id="view-bikes" class="hidden">
-        <div class="page-header">
-          <div class="page-title">
-            <h1>Парк електроскутерів</h1>
-            <span class="page-count" id="bikesHeaderCount">0</span>
-          </div>
-          <button class="btn-primary" onclick="openBikeModal()">+ Додати скутер</button>
-        </div>
-        <div class="fleet-grid" id="fleetGrid"></div>
-      </section>
-
-      <!-- 4. КЛІЄНТИ -->
-      <section id="view-clients" class="hidden">
-        <div class="page-header">
-          <div class="page-title">
-            <h1>База клієнтів (Кур'єри)</h1>
-            <span class="page-count" id="clientsHeaderCount">0</span>
-          </div>
-        </div>
-        <div class="card">
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>ПІБ клієнта</th>
-                  <th>Телефон</th>
-                  <th>Telegram</th>
-                  <th>Кількість оренд</th>
-                  <th>Сплачено всього</th>
-                  <th>Поточний скутер</th>
-                </tr>
-              </thead>
-              <tbody id="clientsTableBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- 5. СЕРВІС / ТО -->
-      <section id="view-service" class="hidden">
-        <div class="page-header">
-          <div class="page-title"><h1>Сервіс та технічне обслуговування</h1></div>
-          <button class="btn-primary" onclick="openServiceModal()">+ Запис на ТО / ремонт</button>
-        </div>
-        <div class="card">
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Дата</th>
-                  <th>Скутер</th>
-                  <th>Опис робіт (гума, підшипники, гальма, АКБ)</th>
-                  <th>Витрати</th>
-                  <th style="text-align:right;">Дії</th>
-                </tr>
-              </thead>
-              <tbody id="serviceTableBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- 6. ФІНАНСИ + ФІНМОДЕЛЬ -->
-      <section id="view-finance" class="hidden">
-        <div class="page-header">
-          <div class="page-title"><h1>Фінанси, рахунки та каси</h1></div>
-          <div class="header-actions">
-            <button class="btn-success" onclick="openTxModal('income')">+ Надходження</button>
-            <button class="btn-danger" onclick="openTxModal('expense')">− Витрата</button>
-            <button class="btn-primary" onclick="openTxModal('transfer')">⇄ Переказ між рахунками</button>
-            <button class="btn-ghost" onclick="openWalletModal()">+ Новий рахунок</button>
-          </div>
-        </div>
-
-        <div class="tabs-bar">
-          <div class="tab-btn active" id="finTabLedger" onclick="setFinanceTab('ledger')">💳 Каси та транзакції</div>
-          <div class="tab-btn" id="finTabModel" onclick="setFinanceTab('model')">📈 Фінансова модель (План / Факт)</div>
-        </div>
-
-        <div id="financeLedgerView">
-          <div class="wallets-grid" id="walletsGrid"></div>
-
-          <div class="kpi-grid" style="grid-template-columns: repeat(3, 1fr);">
-            <div class="kpi-card">
-              <div class="kpi-label">ВСЬОГО НАДХОДЖЕНЬ</div>
-              <div class="kpi-value" style="color:var(--green);" id="finIncome">0 ₴</div>
-              <div class="kpi-foot">Включно з оплатами оренд</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">ВСЬОГО ВИТРАТ</div>
-              <div class="kpi-value" style="color:var(--red);" id="finExpense">0 ₴</div>
-              <div class="kpi-foot">Включно із сервісом / ТО</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">ЗАГАЛЬНИЙ ЗАЛИШОК У КАСАХ</div>
-              <div class="kpi-value" id="finNet">0 ₴</div>
-              <div class="kpi-foot">Сума по всіх рахунках</div>
-            </div>
-          </div>
-
           <div class="card">
-            <div style="padding:14px 18px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-              <strong>Журнал фінансових операцій</strong>
-              <div class="search-box" style="width:260px;">
-                <span>🔎</span>
-                <input type="text" id="txFilterInput" placeholder="Категорія, рахунок, опис..." oninput="renderFinance()">
-              </div>
-            </div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Дата</th>
-                    <th>Тип</th>
-                    <th>Рахунок / Напрямок</th>
-                    <th>Категорія та опис</th>
-                    <th>Сума</th>
-                    <th style="text-align:right;">Дії</th>
-                  </tr>
-                </thead>
-                <tbody id="financeTxBody"></tbody>
-              </table>
-            </div>
+            <div class="step-num">3</div>
+            <h3>Підтримка в процесі</h3>
+            <p>На зв’язку щодо продовження оренди, обслуговування або наступних звернень.</p>
           </div>
-        </div>
-
-        <div id="financeModelView" class="hidden">
-          <div class="kpi-grid">
-            <div class="kpi-card">
-              <div class="kpi-label">ПЛАН ДОХОДУ / МІС</div>
-              <div class="kpi-value" style="color:var(--blue);" id="fmPlanIncome">0 ₴</div>
-              <div class="kpi-foot" id="fmPlanHint">На основі парку та завантаження</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">ПОСТІЙНІ ВИТРАТИ / МІС</div>
-              <div class="kpi-value" style="color:var(--red);" id="fmFixedTotal">0 ₴</div>
-              <div class="kpi-foot">Гараж, світло, зв'язок тощо</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">РЕЗЕРВ НА ЗНОС / ТО (МІС)</div>
-              <div class="kpi-value" style="color:var(--amber);" id="fmReserveTotal">0 ₴</div>
-              <div class="kpi-foot">Гума, підшипники, АКБ</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">ПРОГНОЗ ЧИСТОГО ПРИБУТКУ</div>
-              <div class="kpi-value" style="color:var(--green);" id="fmNetProfit">0 ₴</div>
-              <div class="kpi-foot" id="fmBreakEven">Точка беззбитковості: —</div>
-            </div>
-          </div>
-
-          <div class="fm-grid">
-            <div class="fm-box">
-              <h3>Налаштування припущень (на 1 місяць)</h3>
-              <div class="fm-sub">Підстав свої реальні показники — розрахунки праворуч оновляться одразу.</div>
-
-              <div class="form-row" style="margin-bottom:16px;">
-                <div class="field">
-                  <label>Оплачених тижнів на місяць (фактор простоїв)</label>
-                  <input type="number" step="0.1" min="1" max="4.5" id="fmWeeksPerMonth" onchange="saveFmSettings()">
-                  <span style="font-size:11px; color:var(--text-muted);">Реалістично: 3.5–3.8 (з урахуванням зміни кур'єрів)</span>
-                </div>
-                <div class="field">
-                  <label>Резерв на знос / ТО (% від планового доходу)</label>
-                  <input type="number" min="0" max="60" id="fmReservePct" onchange="saveFmSettings()">
-                  <span style="font-size:11px; color:var(--text-muted);">Наприклад: 15–20% на гуму, колодки й АКБ</span>
-                </div>
-              </div>
-
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <strong style="font-size:14px;">Постійні місячні витрати парку</strong>
-                <button class="btn-ghost" onclick="addFixedExpense()">+ Додати статтю</button>
-              </div>
-
-              <div id="fixedExpensesList"></div>
-            </div>
-
-            <div class="fm-box">
-              <h3>Зведення моделі та План / Факт</h3>
-              <div class="fm-sub">Окремо показує чистий дохід від оренди та застави клієнтів.</div>
-
-              <div class="fm-summary-line">
-                <span>Скутерів у парку / Зараз в оренді:</span>
-                <strong id="fmFleetStats">0 / 0</strong>
-              </div>
-              <div class="fm-summary-line">
-                <span>Середній тижневий тариф по парку:</span>
-                <strong id="fmAvgWeekly">0 ₴</strong>
-              </div>
-              <div class="fm-summary-line">
-                <span>Плановий місячний дохід (оренди):</span>
-                <strong id="fmSummaryPlanRev">0 ₴</strong>
-              </div>
-              <div class="fm-summary-line">
-                <span>Мінус постійні витрати:</span>
-                <strong style="color:var(--red);" id="fmSummaryFixed">0 ₴</strong>
-              </div>
-              <div class="fm-summary-line">
-                <span>Мінус резерв на знос / ТО:</span>
-                <strong style="color:var(--amber);" id="fmSummaryReserve">0 ₴</strong>
-              </div>
-              <div class="fm-summary-line highlight">
-                <span>Очікуваний чистий прибуток / міс:</span>
-                <strong style="color:var(--green); font-size:16px;" id="fmSummaryProfit">0 ₴</strong>
-              </div>
-
-              <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
-
-              <div style="font-size:13px; font-weight:700; margin-bottom:10px;">Фактичні показники у базі CRM</div>
-              <div class="fm-summary-line">
-                <span>Фактично зафіксовано надходжень:</span>
-                <strong style="color:var(--green);" id="fmFactIncome">0 ₴</strong>
-              </div>
-              <div class="fm-summary-line">
-                <span>Застави на руках у клієнтів (не прибуток):</span>
-                <strong id="fmDepositsTotal">0 ₴</strong>
-              </div>
-              <div class="fm-summary-line">
-                <span>Точка беззбитковості (скутерів у роботі):</span>
-                <strong id="fmBreakEvenBikes">0 скутерів</strong>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-    </main>
-  </div>
-
-  <!-- МОДАЛКА: ФІНАНСОВА ОПЕРАЦІЯ -->
-  <div class="modal-backdrop" id="txModal">
-    <div class="modal">
-      <div class="modal-head">
-        <h2 id="txModalTitle">Фінансова операція</h2>
-        <button class="close-btn" onclick="closeModal('txModal')">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="form-row">
-          <div class="field">
-            <label>Тип операції</label>
-            <select id="txType" onchange="toggleTxFields()">
-              <option value="income">+ Надходження (плюс)</option>
-              <option value="expense">− Витрата (мінус)</option>
-              <option value="transfer">⇄ Переказ між рахунками</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Дата</label>
-            <input type="date" id="txDate">
-          </div>
-        </div>
-
-        <div class="form-row" id="txSingleWalletRow">
-          <div class="field">
-            <label>Рахунок *</label>
-            <select id="txWalletId"></select>
-          </div>
-          <div class="field">
-            <label>Категорія / Куди йде</label>
-            <select id="txCategory">
-              <option value="Оренда скутерів">Оренда скутерів</option>
-              <option value="Застава">Застава</option>
-              <option value="Гума / Запчастини">Гума / Запчастини</option>
-              <option value="Гараж / Світло">Гараж / Світло</option>
-              <option value="Резерв / Розвиток">Резерв / Розвиток</option>
-              <option value="Особисті / Вивід">Особисті / Вивід</option>
-              <option value="Інше">Інше</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="form-row hidden" id="txTransferWalletsRow">
-          <div class="field">
-            <label>Звідки переказати *</label>
-            <select id="txFromWalletId"></select>
-          </div>
-          <div class="field">
-            <label>Куди переказати *</label>
-            <select id="txToWalletId"></select>
-          </div>
-        </div>
-
-        <div class="field">
-          <label>Сума (грн) *</label>
-          <input type="number" id="txAmount" placeholder="Наприклад: 1500" min="1">
-        </div>
-
-        <div class="field">
-          <label>Коментар / призначення</label>
-          <input type="text" id="txNote" placeholder="Наприклад: відклав на зимову гуму Kenda або оплата за гараж">
         </div>
       </div>
-      <div class="modal-foot">
-        <button class="btn-ghost" onclick="closeModal('txModal')">Скасувати</button>
-        <button class="btn-primary" onclick="saveTx()">Зберегти операцію</button>
+    </section>
+
+    <section id="services">
+      <div class="container">
+        <h2 class="section-title">Напрямки та умови</h2>
+        <p class="section-sub">Підстав свої реальні тарифи, характеристики та умови.</p>
+        <div class="grid-3">
+          <div class="card">
+            <h3>Оренда на 7 днів</h3>
+            <p>Оптимальний формат для кур’єрів доставки з можливістю продовження.</p>
+            <div class="price">від 3 500 грн</div>
+            <p>Умови та застава уточнюються під час оформлення.</p>
+          </div>
+          <div class="card">
+            <h3>Підбір під задачі</h3>
+            <p>Різні конфігурації батарей та підготовка під сезонну погоду.</p>
+            <div class="price">Індивідуально</div>
+            <p>Підкажемо найкращий варіант під твій темп роботи.</p>
+          </div>
+          <div class="card">
+            <h3>Сервіс і шиномонтаж</h3>
+            <p>Підготовка, заміна гуми та базове обслуговування двоколісної техніки.</p>
+            <div class="price">За прайсом</div>
+            <p>Запис за попередньою домовленістю.</p>
+          </div>
+        </div>
       </div>
+    </section>
+
+    <section id="contacts">
+      <div class="container">
+        <h2 class="section-title">Контакти у Львові</h2>
+        <p class="section-sub">Зв’яжись зручним способом, щоб забронювати або поставити запитання.</p>
+        <div class="grid-3">
+          <div class="card">
+            <h3>Телефон</h3>
+            <p><a href="tel:+380000000000">+38 (000) 000-00-00</a></p>
+          </div>
+          <div class="card">
+            <h3>Локація</h3>
+            <p>м. Львів, Шевченківський район</p>
+          </div>
+          <div class="card">
+            <h3>Месенджери</h3>
+            <p>Telegram / Viber — швидка відповідь у робочий час</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-wrap">
+      <div>© 2026 BeFast Львів. Усі права захищено.</div>
+      <div>Створено для швидкого зв’язку з клієнтами</div>
     </div>
-  </div>
-
-  <!-- МОДАЛКА: НОВИЙ РАХУНОК -->
-  <div class="modal-backdrop" id="walletModal">
-    <div class="modal">
-      <div class="modal-head">
-        <h2>Новий рахунок / каса</h2>
-        <button class="close-btn" onclick="closeModal('walletModal')">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="field">
-          <label>Назва рахунку *</label>
-          <input type="text" id="wName" placeholder="Наприклад: Картка Monobank або Запас на АКБ">
-        </div>
-        <div class="field">
-          <label>Початковий залишок (грн)</label>
-          <input type="number" id="wStartBalance" value="0">
-        </div>
-        <div class="field">
-          <label>Примітка (на що йде цей рахунок)</label>
-          <input type="text" id="wNote" placeholder="Наприклад: щоденні витрати, ремонт, резерв">
-        </div>
-      </div>
-      <div class="modal-foot">
-        <button class="btn-ghost" onclick="closeModal('walletModal')">Скасувати</button>
-        <button class="btn-primary" onclick="saveWallet()">Створити рахунок</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- МОДАЛКА: НОВА ОРЕНДА (7-ДЕННІ ЦИКЛИ) -->
-  <div class="modal-backdrop" id="rentalModal">
-    <div class="modal">
-      <div class="modal-head">
-        <h2>Нова оренда (крок 7 днів)</h2>
-        <button class="close-btn" onclick="closeModal('rentalModal')">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="field">
-          <label>Електроскутер *</label>
-          <select id="rBikeId" onchange="recalcRentalForm()"></select>
-        </div>
-        <div class="field">
-          <label>ПІБ клієнта (кур'єра) *</label>
-          <input type="text" id="rClientName" placeholder="Наприклад: Мельник Тарас Васильович">
-        </div>
-        <div class="form-row">
-          <div class="field">
-            <label>Телефон *</label>
-            <input type="text" id="rClientPhone" placeholder="+380 67 000 00 00">
-          </div>
-          <div class="field">
-            <label>Telegram (@нікнейм)</label>
-            <input type="text" id="rClientTg" placeholder="@username">
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="field">
-            <label>Дата початку *</label>
-            <input type="date" id="rStartDate" onchange="recalcRentalForm()">
-          </div>
-          <div class="field">
-            <label>На скільки хоче орендувати (тижнів) *</label>
-            <select id="rPlannedWeeks" onchange="recalcRentalForm()">
-              <option value="1">1 тиждень (7 днів)</option>
-              <option value="2">2 тижні (14 днів)</option>
-              <option value="3">3 тижні (21 день)</option>
-              <option value="4">4 тижні (28 днів)</option>
-              <option value="8">8 тижнів (56 днів)</option>
-            </select>
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="field">
-            <label>Оплачено тижнів одразу (по 7 дн.)</label>
-            <select id="rPaidWeeks" onchange="recalcRentalForm()">
-              <option value="1">1-й тиждень (7 днів)</option>
-              <option value="2">1–2 тижні (14 днів)</option>
-              <option value="3">1–3 тижні (21 день)</option>
-              <option value="4">1–4 тижні (28 днів)</option>
-              <option value="0">0 тижнів (Чекає оплати)</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Дата кінця бажаного терміну</label>
-            <input type="date" id="rEndDate" readonly style="background:#f9fafb;">
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="field">
-            <label>Сума до оплати (грн) *</label>
-            <input type="number" id="rAmount" value="3500">
-          </div>
-          <div class="field">
-            <label>Застава (грн)</label>
-            <input type="number" id="rDeposit" value="2000">
-          </div>
-        </div>
-        <div class="field">
-          <label>Рахунок зарахування</label>
-          <select id="rWalletId"></select>
-        </div>
-        <div class="calc-hint" id="rCalcHint">—</div>
-      </div>
-      <div class="modal-foot">
-        <button class="btn-ghost" onclick="closeModal('rentalModal')">Скасувати</button>
-        <button class="btn-primary" onclick="saveRental()">Створити оренду</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- МОДАЛКА: КАРТКА ОРЕНДИ З КАЛЕНДАРЯ -->
-  <div class="modal-backdrop" id="rentalDetailModal">
-    <div class="modal">
-      <div class="modal-head">
-        <h2 id="detailModalTitle">Оренда №</h2>
-        <button class="close-btn" onclick="closeModal('rentalDetailModal')">&times;</button>
-      </div>
-      <div class="modal-body" id="detailModalBody"></div>
-      <div class="modal-foot" id="detailModalFoot"></div>
-    </div>
-  </div>
-
-  <!-- МОДАЛКА: ДОДАТИ СКУТЕР -->
-  <div class="modal-backdrop" id="bikeModal">
-    <div class="modal">
-      <div class="modal-head">
-        <h2>Додати скутер у парк</h2>
-        <button class="close-btn" onclick="closeModal('bikeModal')">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="form-row">
-          <div class="field">
-            <label>Бортовий номер *</label>
-            <input type="text" id="bNum" placeholder="№6">
-          </div>
-          <div class="field">
-            <label>Модель *</label>
-            <input type="text" id="bModel" value="Crosser CR-21">
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="field">
-            <label>Батарея (АКБ)</label>
-            <input type="text" id="bBattery" placeholder="94 Ah або 117 Ah">
-          </div>
-          <div class="field">
-            <label>Тариф за 7 днів (грн)</label>
-            <input type="number" id="bRate" value="3500">
-          </div>
-        </div>
-        <div class="field">
-          <label>Примітка (гума, комплектація, замок)</label>
-          <input type="text" id="bNote" placeholder="Kenda K701 зима, 2 ключі, зарядка">
-        </div>
-      </div>
-      <div class="modal-foot">
-        <button class="btn-ghost" onclick="closeModal('bikeModal')">Скасувати</button>
-        <button class="btn-primary" onclick="saveBike()">Зберегти скутер</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- МОДАЛКА: СЕРВІС -->
-  <div class="modal-backdrop" id="serviceModal">
-    <div class="modal">
-      <div class="modal-head">
-        <h2>Новий запис сервісу / ТО</h2>
-        <button class="close-btn" onclick="closeModal('serviceModal')">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="form-row">
-          <div class="field">
-            <label>Скутер</label>
-            <select id="sBikeId"></select>
-          </div>
-          <div class="field">
-            <label>Дата</label>
-            <input type="date" id="sDate">
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="field">
-            <label>Сума витрат (грн)</label>
-            <input type="number" id="sCost" value="0">
-          </div>
-          <div class="field">
-            <label>З якого рахунку списати</label>
-            <select id="sWalletId"></select>
-          </div>
-        </div>
-        <div class="field">
-          <label>Що зроблено *</label>
-          <input type="text" id="sDesc" placeholder="Заміна підшипників рульової, колодки">
-        </div>
-      </div>
-      <div class="modal-foot">
-        <button class="btn-ghost" onclick="closeModal('serviceModal')">Скасувати</button>
-        <button class="btn-primary" onclick="saveService()">Додати запис</button>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    const STORAGE_KEY = 'befast_crm_data_v4';
-
-    const defaultData = {
-      nextRentalNum: 8,
-      fm: {
-        weeksPerMonth: 3.6,
-        reservePct: 18,
-        fixedExpenses: [
-          { id: 'fx1', name: 'Оренда гаража (Шевченківський р-н)', amount: 4500 },
-          { id: 'fx2', name: 'Електроенергія / зарядка АКБ', amount: 1200 },
-          { id: 'fx3', name: 'Оголошення / зв’язок / витратники', amount: 1000 }
-        ]
-      },
-      wallets: [
-        { id: 'w_cash', name: 'Готівка (каса)', startBalance: 0, note: 'Оплати готівкою та поточні витрати' },
-        { id: 'w_card', name: 'Картка / Перекази', startBalance: 0, note: 'Безготівкові оплати кур’єрів' },
-        { id: 'w_reserve', name: 'Резерв (гума / АКБ / гараж)', startBalance: 0, note: 'Відкладені кошти на парк та гараж' }
-      ],
-      transactions: [
-        {
-          id: 'tx_init_1',
-          date: offsetDate(-4),
-          type: 'income',
-          walletId: 'w_card',
-          amount: 3700,
-          category: 'Оренда скутерів',
-          note: 'Оренда №5 (1-й тиж., Скутер №1, Мельник Т.В.)'
-        },
-        {
-          id: 'tx_init_2',
-          date: offsetDate(-7),
-          type: 'income',
-          walletId: 'w_cash',
-          amount: 3700,
-          category: 'Оренда скутерів',
-          note: 'Оренда №4 (1-й тиж., Скутер №2, Ковальчук А.О.)'
-        },
-        {
-          id: 'tx_init_3',
-          date: offsetDate(-10),
-          type: 'expense',
-          walletId: 'w_cash',
-          amount: 1400,
-          category: 'Гума / Запчастини',
-          note: 'ТО Скутер №1: Kenda K701 120/70-12'
-        }
-      ],
-      bikes: [
-        { id: 'b1', num: '№1', model: 'Crosser CR-21', battery: '117 Ah', rate: 3700, note: 'Kenda K701 зима, багажник Glovo/Bolt' },
-        { id: 'b2', num: '№2', model: 'Crosser CR-21', battery: '117 Ah', rate: 3700, note: 'Kenda K701 зима, 2 ключі' },
-        { id: 'b3', num: '№3', model: 'Crosser CR-21', battery: '94 Ah', rate: 3500, note: 'Kenda K701 зима, зарядка 10A' },
-        { id: 'b4', num: '№4', model: 'Crosser CR-21', battery: '94 Ah', rate: 3500, note: 'Kenda K701 зима, тримач телефону' },
-        { id: 'b5', num: '№5', model: 'Crosser CR-21', battery: '94 Ah', rate: 3500, note: 'Kenda K701 зима, резервний' }
-      ],
-      rentals: [
-        {
-          id: 'r1',
-          number: '№5',
-          bikeId: 'b1',
-          clientName: 'Мельник Тарас Васильович',
-          clientPhone: '+380 67 412 88 19',
-          clientTg: '@taras_lviv',
-          startDate: offsetDate(-4),
-          plannedWeeks: 3,
-          paidWeeks: 1,
-          amount: 3700,
-          deposit: 2000,
-          status: 'active'
-        },
-        {
-          id: 'r2',
-          number: '№4',
-          bikeId: 'b2',
-          clientName: 'Ковальчук Андрій Олегович',
-          clientPhone: '+380 93 551 20 44',
-          clientTg: '@andriy_courier',
-          startDate: offsetDate(-7),
-          plannedWeeks: 2,
-          paidWeeks: 1,
-          amount: 3700,
-          deposit: 2000,
-          status: 'active'
-        },
-        {
-          id: 'r3',
-          number: '№3',
-          bikeId: 'b3',
-          clientName: 'Савчук Дмитро Петрович',
-          clientPhone: '+380 50 890 11 32',
-          clientTg: '@dima_bolt',
-          startDate: offsetDate(-2),
-          plannedWeeks: 4,
-          paidWeeks: 0,
-          amount: 3500,
-          deposit: 2000,
-          status: 'pending'
-        }
-      ],
-      services: [
-        {
-          id: 's1',
-          bikeId: 'b1',
-          date: offsetDate(-10),
-          desc: 'Встановлення зимової гуми Kenda K701 120/70-12 + балансування',
-          cost: 1400
-        }
-      ]
-    };
-
-    let db = loadData();
-    let currentTab = 'all';
-    let financeTab = 'ledger';
-    let rentalsDisplayMode = 'table';
-    let calOffsetDays = -3;
-    const CAL_DAYS_COUNT = 21;
-
-    function offsetDate(days) {
-      const d = new Date();
-      d.setDate(d.getDate() + days);
-      return toIsoDate(d);
-    }
-
-    function addDaysIso(iso, days) {
-      const d = new Date(iso + 'T00:00:00');
-      d.setDate(d.getDate() + Number(days || 0));
-      return toIsoDate(d);
-    }
-
-    function toIsoDate(d) {
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${y}-${m}-${day}`;
-    }
-
-    function formatDateUA(iso) {
-      if (!iso) return '—';
-      const [y, m, d] = iso.split('-');
-      return `${d}.${m}.${y}`;
-    }
-
-    function formatShortDate(iso) {
-      if (!iso) return '—';
-      const [, m, d] = iso.split('-');
-      return `${d}.${m}`;
-    }
-
-    function daysDiff(endIso) {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const end = new Date(endIso + 'T00:00:00');
-      return Math.round((end - today) / (1000 * 60 * 60 * 24));
-    }
-
-    function normalizeRental(r) {
-      const plannedWeeks = Math.max(1, Number(r.plannedWeeks || 1));
-      const paidWeeks = r.paidWeeks !== undefined
-        ? Math.max(0, Number(r.paidWeeks))
-        : (r.status === 'pending' ? 0 : 1);
-      return {
-        ...r,
-        plannedWeeks,
-        paidWeeks
-      };
-    }
-
-    /* Останній день поточного оплаченого тижня (або день старту, якщо ще не оплачено) */
-    function getNextPaymentDate(r) {
-      const norm = normalizeRental(r);
-      const coveredDays = Math.max(0, norm.paidWeeks * 7 - 1);
-      return addDaysIso(norm.startDate, coveredDays);
-    }
-
-    /* Останній день бажаного терміну оренди */
-    function getPlannedEndDate(r) {
-      const norm = normalizeRental(r);
-      return addDaysIso(norm.startDate, norm.plannedWeeks * 7 - 1);
-    }
-
-    function formatPaidWeeksLabel(r) {
-      const norm = normalizeRental(r);
-      if (norm.paidWeeks <= 0) return 'Не оплачено (0 тиж.)';
-      if (norm.paidWeeks === 1) return 'Оплачено: 1-й тиж. (7 дн.)';
-      return `Оплачено: 1–${norm.paidWeeks} тиж. (${norm.paidWeeks * 7} дн.)`;
-    }
-
-    function formatWeeksPlural(n) {
-      const num = Number(n || 1);
-      if (num === 1) return '1 тиждень (7 дн.)';
-      if (num >= 2 && num <= 4) return `${num} тижні (${num * 7} дн.)`;
-      return `${num} тижнів (${num * 7} дн.)`;
-    }
-
-    function loadData() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY)
-          || localStorage.getItem('befast_crm_data_v3')
-          || localStorage.getItem('befast_crm_data_v2')
-          || localStorage.getItem('befast_crm_data_v1');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (!parsed.wallets) parsed.wallets = JSON.parse(JSON.stringify(defaultData.wallets));
-          if (!parsed.transactions) parsed.transactions = JSON.parse(JSON.stringify(defaultData.transactions));
-          if (!parsed.fm) parsed.fm = JSON.parse(JSON.stringify(defaultData.fm));
-          if (parsed.rentals) parsed.rentals = parsed.rentals.map(normalizeRental);
-          return parsed;
-        }
-      } catch (e) {}
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultData));
-      return JSON.parse(JSON.stringify(defaultData));
-    }
-
-    function saveData() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-      renderAll();
-    }
-
-    function getBike(id) {
-      return db.bikes.find(b => b.id === id) || { num: '—', model: 'Видалений скутер', battery: '', rate: 3500 };
-    }
-
-    function getWallet(id) {
-      return db.wallets.find(w => w.id === id) || { name: 'Каса', startBalance: 0, note: '' };
-    }
-
-    function getWalletBalance(walletId) {
-      const w = getWallet(walletId);
-      let bal = Number(w.startBalance || 0);
-      db.transactions.forEach(tx => {
-        const amt = Number(tx.amount || 0);
-        if (tx.type === 'income' && tx.walletId === walletId) bal += amt;
-        if (tx.type === 'expense' && tx.walletId === walletId) bal -= amt;
-        if (tx.type === 'transfer') {
-          if (tx.fromWalletId === walletId) bal -= amt;
-          if (tx.toWalletId === walletId) bal += amt;
-        }
-      });
-      return bal;
-    }
-
-    function addTransaction({ type, walletId, fromWalletId, toWalletId, amount, category, note, date }) {
-      db.transactions.unshift({
-        id: 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        date: date || offsetDate(0),
-        type,
-        walletId: walletId || null,
-        fromWalletId: fromWalletId || null,
-        toWalletId: toWalletId || null,
-        amount: Number(amount || 0),
-        category: category || 'Інше',
-        note: note || ''
-      });
-    }
-
-    function isBikeBusy(bikeId) {
-      return db.rentals.some(r => r.bikeId === bikeId && r.status !== 'done');
-    }
-
-    function getComputedStatus(r) {
-      if (r.status === 'done') return 'done';
-      if (r.status === 'pending' || normalizeRental(r).paidWeeks <= 0) return 'pending';
-      const payDate = getNextPaymentDate(r);
-      const left = daysDiff(payDate);
-      if (left <= 0) return 'overdue';
-      return 'active';
-    }
-
-    function switchView(view) {
-      document.querySelectorAll('.nav-item').forEach(el => {
-        el.classList.toggle('active', el.dataset.view === view);
-      });
-      ['rentals', 'dashboard', 'bikes', 'clients', 'service', 'finance'].forEach(v => {
-        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
-      });
-      renderAll();
-    }
-
-    function setFinanceTab(tab) {
-      financeTab = tab;
-      document.getElementById('finTabLedger').classList.toggle('active', tab === 'ledger');
-      document.getElementById('finTabModel').classList.toggle('active', tab === 'model');
-      document.getElementById('financeLedgerView').classList.toggle('hidden', tab !== 'ledger');
-      document.getElementById('financeModelView').classList.toggle('hidden', tab !== 'model');
-      renderFinance();
-    }
-
-    function setRentalsDisplayMode(mode) {
-      rentalsDisplayMode = mode;
-      document.getElementById('btnModeTable').classList.toggle('active', mode === 'table');
-      document.getElementById('btnModeCalendar').classList.toggle('active', mode === 'calendar');
-      document.getElementById('rentalsTableContainer').classList.toggle('hidden', mode !== 'table');
-      document.getElementById('rentalsCalendarContainer').classList.toggle('hidden', mode !== 'calendar');
-      if (mode === 'calendar') renderCalendar();
-    }
-
-    function shiftCalendar(days) {
-      calOffsetDays += days;
-      renderCalendar();
-    }
-
-    function resetCalendarToday() {
-      calOffsetDays = -3;
-      renderCalendar();
-    }
-
-    function setRentalTab(tab) {
-      currentTab = tab;
-      document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.tab === tab);
-      });
-      renderRentals();
-    }
-
-    function handleGlobalSearch(val) {
-      switchView('rentals');
-      setRentalsDisplayMode('table');
-      document.getElementById('rentalFilterInput').value = val;
-      renderRentals();
-    }
-
-    /* RENDER CALENDAR */
-    function renderCalendar() {
-      const grid = document.getElementById('rentalCalendarGrid');
-      const todayIso = offsetDate(0);
-      const dayNames = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
-      const monthNames = ['Січ', 'Лют', 'Бер', 'Кві', 'Тра', 'Чер', 'Лип', 'Сер', 'Вер', 'Жов', 'Лис', 'Гру'];
-
-      const days = [];
-      for (let i = 0; i < CAL_DAYS_COUNT; i++) {
-        const d = new Date();
-        d.setDate(d.getDate() + calOffsetDays + i);
-        days.push({
-          iso: toIsoDate(d),
-          dayNum: d.getDate(),
-          month: monthNames[d.getMonth()],
-          dow: dayNames[d.getDay()],
-          isWeekend: d.getDay() === 0 || d.getDay() === 6,
-          isToday: toIsoDate(d) === todayIso
-        });
-      }
-
-      document.getElementById('calRangeTitle').textContent =
-        `${formatShortDate(days[0].iso)} — ${formatShortDate(days[days.length - 1].iso)}`;
-
-      grid.style.gridTemplateColumns = `210px repeat(${CAL_DAYS_COUNT}, minmax(46px, 1fr))`;
-
-      let html = `<div class="cal-corner">Скутер / Статус</div>`;
-      days.forEach(d => {
-        const cls = ['cal-day-head', d.isToday ? 'today' : '', d.isWeekend ? 'weekend' : ''].join(' ');
-        html += `
-          <div class="${cls}">
-            <div>${d.dow}</div>
-            <div class="cal-day-num">${d.dayNum}</div>
-            <div style="font-size:10px; opacity:0.75;">${d.month}</div>
-          </div>
-        `;
-      });
-
-      const firstIso = days[0].iso;
-      const lastIso = days[days.length - 1].iso;
-
-      db.bikes.forEach(bike => {
-        const busy = isBikeBusy(bike.id);
-        const statusDot = busy
-          ? `<span style="color:var(--blue); font-size:11px;">● В оренді</span>`
-          : `<span style="color:var(--green); font-size:11px;">● Вільний</span>`;
-
-        html += `
-          <div class="cal-bike-col">
-            <div class="cal-bike-title"><span>⚡ ${bike.num} • ${bike.model}</span></div>
-            <div class="cal-bike-sub">${bike.battery} • ${statusDot}</div>
-          </div>
-        `;
-
-        const bikeRentals = db.rentals.filter(r => {
-          const endBound = getPlannedEndDate(r);
-          return r.bikeId === bike.id && endBound >= firstIso && r.startDate <= lastIso;
-        });
-
-        let trackCells = '';
-        days.forEach((d, idx) => {
-          trackCells += `
-            <div class="cal-cell ${d.isToday ? 'today' : ''}"
-                 style="grid-column: ${idx + 1}; grid-row: 1;"
-                 title="Натисни, щоб здати ${bike.num} з ${formatDateUA(d.iso)}"
-                 onclick="openRentalModal('${bike.id}', '${d.iso}')">
-            </div>
-          `;
-        });
-
-        let barsHtml = '';
-        bikeRentals.forEach((rawR, rIdx) => {
-          const r = normalizeRental(rawR);
-          const st = getComputedStatus(r);
-          const endBound = getPlannedEndDate(r);
-          const payDate = getNextPaymentDate(r);
-
-          let startIdx = days.findIndex(d => d.iso >= r.startDate);
-          if (startIdx === -1) startIdx = 0;
-          if (r.startDate < firstIso) startIdx = 0;
-
-          let endIdx = -1;
-          for (let i = days.length - 1; i >= 0; i--) {
-            if (days[i].iso <= endBound) {
-              endIdx = i;
-              break;
-            }
-          }
-          if (endIdx < startIdx) endIdx = startIdx;
-
-          const colStart = startIdx + 1;
-          const colEnd = endIdx + 2;
-          const shortClient = r.clientName.split(' ').slice(0, 2).join(' ');
-
-          barsHtml += `
-            <div class="cal-bar ${st}"
-                 style="grid-column: ${colStart} / ${colEnd}; grid-row: ${rIdx + 1};"
-                 title="${r.number}: ${r.clientName} • Оплата: ${formatDateUA(payDate)} • Термін: ${formatWeeksPlural(r.plannedWeeks)}"
-                 onclick="openRentalDetail('${r.id}')">
-              <div class="cal-bar-client">${r.number} • ${shortClient} (${r.paidWeeks}/${r.plannedWeeks} тиж.)</div>
-              <div class="cal-bar-dates">Оплата: ${formatShortDate(payDate)}</div>
-            </div>
-          `;
-        });
-
-        html += `
-          <div class="cal-track" style="grid-column: 2 / span ${CAL_DAYS_COUNT}; grid-template-columns: repeat(${CAL_DAYS_COUNT}, minmax(46px, 1fr));">
-            ${trackCells}
-            ${barsHtml}
-          </div>
-        `;
-      });
-
-      grid.innerHTML = html;
-    }
-
-    function openRentalDetail(id) {
-      const rawR = db.rentals.find(x => x.id === id);
-      if (!rawR) return;
-      const r = normalizeRental(rawR);
-      const bike = getBike(r.bikeId);
-      const st = getComputedStatus(r);
-      const payDate = getNextPaymentDate(r);
-      const plannedEnd = getPlannedEndDate(r);
-      const left = daysDiff(payDate);
-
-      document.getElementById('detailModalTitle').textContent = `Оренда ${r.number} • Скутер ${bike.num}`;
-      document.getElementById('detailModalBody').innerHTML = `
-        <div style="display:flex; flex-direction:column; gap:10px; font-size:14px;">
-          <div><strong>Скутер:</strong> ${bike.num} ${bike.model} (${bike.battery})</div>
-          <div><strong>Клієнт:</strong> ${r.clientName}</div>
-          <div><strong>Телефон:</strong> <a href="tel:${r.clientPhone}" style="color:var(--blue); font-weight:600;">${r.clientPhone}</a></div>
-          ${r.clientTg ? `<div><strong>Telegram:</strong> <a href="https://t.me/${r.clientTg.replace('@','')}" target="_blank" style="color:var(--blue);">${r.clientTg}</a></div>` : ''}
-          <div><strong>Оплачено:</strong> ${formatPaidWeeksLabel(r)}</div>
-          <div><strong>Хоче орендувати:</strong> ${formatWeeksPlural(r.plannedWeeks)} (до ${formatDateUA(plannedEnd)})</div>
-          <div><strong>День оплати:</strong> <strong>${formatDateUA(payDate)}</strong> (${left < 0 ? 'прострочено ' + Math.abs(left) + ' дн.' : left === 0 ? 'оплата сьогодні' : 'залишилось ' + left + ' дн.'})</div>
-          <div><strong>Сума:</strong> ${Number(r.amount).toLocaleString('uk-UA')} ₴ (Застава: ${Number(r.deposit || 0).toLocaleString('uk-UA')} ₴)</div>
-        </div>
-      `;
-
-      document.getElementById('detailModalFoot').innerHTML = `
-        <button class="btn-ghost" onclick="closeModal('rentalDetailModal')">Закрити</button>
-        ${st === 'pending' ? `<button class="icon-btn success" style="padding:8px 14px;" onclick="markPaid('${r.id}'); closeModal('rentalDetailModal');">✓ Оплатити 1-й тиж.</button>` : ''}
-        ${st !== 'done' ? `<button class="btn-primary" onclick="extendRental('${r.id}', 1); closeModal('rentalDetailModal');">+1 тиж. (7 дн.)</button>` : ''}
-        ${st !== 'done' ? `<button class="icon-btn success" style="padding:8px 14px;" onclick="finishRental('${r.id}'); closeModal('rentalDetailModal');">Завершити оренду</button>` : ''}
-      `;
-      openModal('rentalDetailModal');
-    }
-
-    function renderRentals() {
-      const q = (document.getElementById('rentalFilterInput').value || '').toLowerCase().trim();
-      const tbody = document.getElementById('rentalsTableBody');
-
-      let countAll = db.rentals.length;
-      let countActive = 0;
-      let countOverdue = 0;
-      let countPending = 0;
-      let countDone = 0;
-
-      db.rentals.forEach(rawR => {
-        const st = getComputedStatus(rawR);
-        if (st === 'active') countActive++;
-        if (st === 'overdue') countOverdue++;
-        if (st === 'pending') countPending++;
-        if (st === 'done') countDone++;
-      });
-
-      document.getElementById('tabCountAll').textContent = countAll;
-      document.getElementById('tabCountActive').textContent = countActive;
-      document.getElementById('tabCountOverdue').textContent = countOverdue;
-      document.getElementById('tabCountPending').textContent = countPending;
-      document.getElementById('tabCountDone').textContent = countDone;
-      document.getElementById('rentalsHeaderCount').textContent = countAll;
-
-      const filtered = db.rentals.filter(rawR => {
-        const r = normalizeRental(rawR);
-        const st = getComputedStatus(r);
-        if (currentTab !== 'all' && st !== currentTab) return false;
-        if (!q) return true;
-        const bike = getBike(r.bikeId);
-        const hay = `${r.number} ${r.clientName} ${r.clientPhone} ${r.clientTg} ${bike.num} ${bike.model}`.toLowerCase();
-        return hay.includes(q);
-      });
-
-      if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="empty-state">Записів за цим фільтром поки немає</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = filtered.map(rawR => {
-        const r = normalizeRental(rawR);
-        const bike = getBike(r.bikeId);
-        const st = getComputedStatus(r);
-        const payDate = getNextPaymentDate(r);
-        const plannedEnd = getPlannedEndDate(r);
-        const left = daysDiff(payDate);
-
-        let badgeHtml = '';
-        if (st === 'active') badgeHtml = `<span class="badge badge-active">Активна (ще ${left} дн.)</span>`;
-        if (st === 'overdue') {
-          const label = left === 0 ? 'Оплата сьогодні' : `Прострочено ${Math.abs(left)} дн.`;
-          badgeHtml = `<span class="badge badge-overdue">${label}</span>`;
-        }
-        if (st === 'pending') badgeHtml = `<span class="badge badge-pending">Чекає оплати</span>`;
-        if (st === 'done') badgeHtml = `<span class="badge badge-done">Завершена</span>`;
-
-        const tgLink = r.clientTg
-          ? `<a href="https://t.me/${r.clientTg.replace('@', '')}" target="_blank">${r.clientTg}</a>`
-          : '';
-
-        const weekBadgeClass = r.paidWeeks <= 0 ? 'week-tag unpaid' : 'week-tag';
-        const payAlertClass = (st === 'overdue' || st === 'pending') ? 'pay-date-main pay-date-alert' : 'pay-date-main';
-        const payNote = st === 'done'
-          ? `Завершено (${formatDateUA(plannedEnd)})`
-          : `Останній день оплати (по 7 дн.)`;
-
-        return `
-          <tr>
-            <td>
-              <div class="rental-id">${r.number}</div>
-              <div class="rental-sub">Крок 7 дн.</div>
-            </td>
-            <td>
-              <div class="client-name">${r.clientName}</div>
-              <div class="client-meta">
-                <a href="tel:${r.clientPhone}">${r.clientPhone}</a>
-                ${tgLink}
-              </div>
-            </td>
-            <td>
-              <div class="bike-pill">⚡ Скутер ${bike.num} • ${bike.model}</div>
-              <div class="bike-spec">АКБ: ${bike.battery}</div>
-              <div class="${weekBadgeClass}">${formatPaidWeeksLabel(r)}</div>
-            </td>
-            <td>
-              <div><strong>${formatDateUA(r.startDate)}</strong></div>
-              <div class="rental-sub">Хоче: ${formatWeeksPlural(r.plannedWeeks)}</div>
-              <div class="rental-sub">До: ${formatDateUA(plannedEnd)}</div>
-            </td>
-            <td>
-              <div class="${payAlertClass}">${formatDateUA(payDate)}</div>
-              <div class="pay-date-sub">${payNote}</div>
-            </td>
-            <td>${badgeHtml}</td>
-            <td>
-              <div class="amount">${Number(r.amount).toLocaleString('uk-UA')} ₴</div>
-              <div class="amount-sub">Застава: ${Number(r.deposit || 0).toLocaleString('uk-UA')} ₴</div>
-            </td>
-            <td>
-              <div class="actions-cell">
-                ${st === 'pending' ? `<button class="icon-btn success" onclick="markPaid('${r.id}')">✓ Оплачено 1 тиж.</button>` : ''}
-                ${st !== 'done' ? `<button class="icon-btn" onclick="extendRental('${r.id}', 1)">+1 тиж. (7 дн.)</button>` : ''}
-                ${st !== 'done' ? `<button class="icon-btn success" onclick="finishRental('${r.id}')">Завершити</button>` : ''}
-                <button class="icon-btn danger" onclick="deleteRental('${r.id}')" title="Видалити">✕</button>
-              </div>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    function renderDashboard() {
-      const activeRentals = db.rentals.filter(r => r.status !== 'done').map(normalizeRental);
-      const freeBikes = db.bikes.filter(b => !isBikeBusy(b.id));
-      const alerts = activeRentals.filter(r => {
-        const st = getComputedStatus(r);
-        return st === 'overdue' || st === 'pending';
-      });
-
-      const totalBal = db.wallets.reduce((sum, w) => sum + getWalletBalance(w.id), 0);
-      const totalDep = activeRentals.reduce((sum, r) => sum + Number(r.deposit || 0), 0);
-
-      document.getElementById('kpiActiveRentals').textContent = activeRentals.length;
-      document.getElementById('kpiFleetUtil').textContent = `З ${db.bikes.length} скутерів у парку`;
-      document.getElementById('kpiFreeBikes').textContent = freeBikes.length;
-      document.getElementById('kpiAlertRentals').textContent = alerts.length;
-      document.getElementById('kpiTotalBalance').textContent = `${totalBal.toLocaleString('uk-UA')} ₴`;
-      document.getElementById('kpiDepositHeld').textContent = `Застав на руках: ${totalDep.toLocaleString('uk-UA')} ₴`;
-
-      const upcomingBody = document.getElementById('dashboardUpcomingBody');
-      if (!activeRentals.length) {
-        upcomingBody.innerHTML = `<tr><td colspan="6" class="empty-state">Немає активних оренд</td></tr>`;
-        return;
-      }
-
-      const sorted = [...activeRentals].sort((a, b) => getNextPaymentDate(a).localeCompare(getNextPaymentDate(b)));
-      upcomingBody.innerHTML = sorted.map(r => {
-        const bike = getBike(r.bikeId);
-        const payDate = getNextPaymentDate(r);
-        const left = daysDiff(payDate);
-        const leftLabel = left < 0 ? `Прострочено на ${Math.abs(left)} дн.` : left === 0 ? 'Оплата сьогодні' : `${left} дн.`;
-        return `
-          <tr>
-            <td><strong>${r.number}</strong></td>
-            <td>${r.clientName} (${r.clientPhone})</td>
-            <td>Скутер ${bike.num} • ${formatPaidWeeksLabel(r)}</td>
-            <td><strong>${formatDateUA(payDate)}</strong></td>
-            <td><strong>${leftLabel}</strong></td>
-            <td><strong>${Number(r.amount).toLocaleString('uk-UA')} ₴</strong></td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    function renderBikes() {
-      document.getElementById('bikesHeaderCount').textContent = db.bikes.length;
-      const grid = document.getElementById('fleetGrid');
-      grid.innerHTML = db.bikes.map(b => {
-        const activeRental = db.rentals.find(r => r.bikeId === b.id && r.status !== 'done');
-        const statusHtml = activeRental
-          ? `<span class="badge badge-active">В оренді (${activeRental.number})</span>`
-          : `<span class="badge badge-free">Вільний</span>`;
-
-        const payInfo = activeRental
-          ? `<div style="color:var(--blue); margin-top:4px;">👤 У: <strong>${activeRental.clientName}</strong> • Оплата: <strong>${formatDateUA(getNextPaymentDate(activeRental))}</strong></div>`
-          : '';
-
-        return `
-          <div class="bike-card">
-            <div>
-              <div class="bike-card-top">
-                <h3>Скутер ${b.num} • ${b.model}</h3>
-                ${statusHtml}
-              </div>
-              <div class="bike-meta-list" style="margin-top:12px;">
-                <div>🔋 Батарея: <strong>${b.battery}</strong></div>
-                <div>💵 Тариф: <strong>${Number(b.rate).toLocaleString('uk-UA')} ₴ / 7 днів</strong></div>
-                <div>📝 ${b.note || 'Без приміток'}</div>
-                ${payInfo}
-              </div>
-            </div>
-            <div style="display:flex; gap:8px; justify-content:space-between; border-top:1px solid var(--border); padding-top:12px;">
-              ${!activeRental ? `<button class="btn-primary" style="padding:7px 12px; font-size:12px;" onclick="openRentalModal('${b.id}')">Здати в оренду</button>` : `<span></span>`}
-              <button class="icon-btn danger" onclick="deleteBike('${b.id}')">Видалити</button>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function renderClients() {
-      const map = new Map();
-      db.rentals.forEach(r => {
-        const key = r.clientPhone || r.clientName;
-        if (!map.has(key)) {
-          map.set(key, {
-            name: r.clientName,
-            phone: r.clientPhone,
-            tg: r.clientTg,
-            count: 0,
-            total: 0,
-            currentBike: '—'
-          });
-        }
-        const item = map.get(key);
-        item.count += 1;
-        item.total += Number(r.amount || 0);
-        if (r.status !== 'done') {
-          const b = getBike(r.bikeId);
-          item.currentBike = `Скутер ${b.num}`;
-        }
-      });
-
-      const list = Array.from(map.values());
-      document.getElementById('clientsHeaderCount').textContent = list.length;
-      document.getElementById('navClientsCount').textContent = list.length;
-
-      const tbody = document.getElementById('clientsTableBody');
-      if (!list.length) {
-        tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Клієнтів поки немає</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = list.map(c => `
-        <tr>
-          <td><strong>${c.name}</strong></td>
-          <td><a href="tel:${c.phone}" style="color:var(--blue);">${c.phone}</a></td>
-          <td>${c.tg || '—'}</td>
-          <td>${c.count}</td>
-          <td><strong>${c.total.toLocaleString('uk-UA')} ₴</strong></td>
-          <td>${c.currentBike}</td>
-        </tr>
-      `).join('');
-    }
-
-    function renderService() {
-      const tbody = document.getElementById('serviceTableBody');
-      if (!db.services.length) {
-        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">Записів ТО поки немає</td></tr>`;
-        return;
-      }
-      tbody.innerHTML = db.services.map(s => {
-        const b = getBike(s.bikeId);
-        return `
-          <tr>
-            <td>${formatDateUA(s.date)}</td>
-            <td><strong>Скутер ${b.num}</strong> (${b.model})</td>
-            <td>${s.desc}</td>
-            <td><strong>${Number(s.cost).toLocaleString('uk-UA')} ₴</strong></td>
-            <td style="text-align:right;"><button class="icon-btn danger" onclick="deleteService('${s.id}')">✕</button></td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    function renderFinance() {
-      const walletsGrid = document.getElementById('walletsGrid');
-      walletsGrid.innerHTML = db.wallets.map(w => {
-        const bal = getWalletBalance(w.id);
-        return `
-          <div class="wallet-card">
-            <div class="wallet-top">
-              <span class="wallet-name">💳 ${w.name}</span>
-              <span class="badge ${bal >= 0 ? 'badge-free' : 'badge-overdue'}">${bal >= 0 ? 'У плюсі' : 'Мінус'}</span>
-            </div>
-            <div class="wallet-balance" style="color:${bal < 0 ? 'var(--red)' : 'var(--text-main)'};">
-              ${bal.toLocaleString('uk-UA')} ₴
-            </div>
-            <div class="wallet-note">${w.note || 'Рахунок для обліку коштів'}</div>
-          </div>
-        `;
-      }).join('');
-
-      let totalIncome = 0;
-      let totalExpense = 0;
-      db.transactions.forEach(tx => {
-        if (tx.type === 'income') totalIncome += Number(tx.amount || 0);
-        if (tx.type === 'expense') totalExpense += Number(tx.amount || 0);
-      });
-      const totalAllBalances = db.wallets.reduce((sum, w) => sum + getWalletBalance(w.id), 0);
-
-      document.getElementById('finIncome').textContent = `+${totalIncome.toLocaleString('uk-UA')} ₴`;
-      document.getElementById('finExpense').textContent = `−${totalExpense.toLocaleString('uk-UA')} ₴`;
-      document.getElementById('finNet').textContent = `${totalAllBalances.toLocaleString('uk-UA')} ₴`;
-
-      const q = (document.getElementById('txFilterInput')?.value || '').toLowerCase().trim();
-      const tbody = document.getElementById('financeTxBody');
-
-      const filtered = db.transactions.filter(tx => {
-        if (!q) return true;
-        const wName = tx.type === 'transfer'
-          ? `${getWallet(tx.fromWalletId).name} ${getWallet(tx.toWalletId).name}`
-          : getWallet(tx.walletId).name;
-        const hay = `${tx.category} ${tx.note} ${wName}`.toLowerCase();
-        return hay.includes(q);
-      });
-
-      if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Фінансових операцій поки немає</td></tr>`;
-      } else {
-        tbody.innerHTML = filtered.map(tx => {
-          let typeBadge = '';
-          let walletLabel = '';
-          let amtHtml = '';
-
-          if (tx.type === 'income') {
-            typeBadge = `<span class="badge badge-free">+ Надходження</span>`;
-            walletLabel = `<strong>${getWallet(tx.walletId).name}</strong>`;
-            amtHtml = `<span class="amount-plus">+${Number(tx.amount).toLocaleString('uk-UA')} ₴</span>`;
-          } else if (tx.type === 'expense') {
-            typeBadge = `<span class="badge badge-overdue">− Витрата</span>`;
-            walletLabel = `<strong>${getWallet(tx.walletId).name}</strong>`;
-            amtHtml = `<span class="amount-minus">−${Number(tx.amount).toLocaleString('uk-UA')} ₴</span>`;
-          } else {
-            typeBadge = `<span class="badge badge-transfer">⇄ Переказ</span>`;
-            walletLabel = `<strong>${getWallet(tx.fromWalletId).name}</strong> → <strong>${getWallet(tx.toWalletId).name}</strong>`;
-            amtHtml = `<span class="amount">${Number(tx.amount).toLocaleString('uk-UA')} ₴</span>`;
-          }
-
-          return `
-            <tr>
-              <td>${formatDateUA(tx.date)}</td>
-              <td>${typeBadge}</td>
-              <td>${walletLabel}</td>
-              <td>
-                <div><strong>${tx.category || 'Операція'}</strong></div>
-                <div class="amount-sub">${tx.note || '—'}</div>
-              </td>
-              <td>${amtHtml}</td>
-              <td style="text-align:right;">
-                <button class="icon-btn danger" onclick="deleteTx('${tx.id}')" title="Видалити операцію">✕</button>
-              </td>
-            </tr>
-          `;
-        }).join('');
-      }
-
-      renderFinancialModel(totalIncome);
-    }
-
-    /* FINANCIAL MODEL */
-    function renderFinancialModel(totalFactIncome) {
-      const fm = db.fm || defaultData.fm;
-      document.getElementById('fmWeeksPerMonth').value = fm.weeksPerMonth;
-      document.getElementById('fmReservePct').value = fm.reservePct;
-
-      const fixedListEl = document.getElementById('fixedExpensesList');
-      fixedListEl.innerHTML = fm.fixedExpenses.map(fx => `
-        <div class="fm-row-item">
-          <input type="text" value="${fx.name}" style="flex:1; border:1px solid var(--border); border-radius:6px; padding:6px 8px; font-size:13px;" onchange="updateFixedExpense('${fx.id}', 'name', this.value)">
-          <input type="number" value="${fx.amount}" style="width:110px; border:1px solid var(--border); border-radius:6px; padding:6px 8px; font-size:13px; font-weight:600;" onchange="updateFixedExpense('${fx.id}', 'amount', this.value)">
-          <span style="font-size:12px; color:var(--text-muted);">₴</span>
-          <button class="icon-btn danger" onclick="deleteFixedExpense('${fx.id}')" title="Видалити статтю">✕</button>
-        </div>
-      `).join('');
-
-      const bikesCount = db.bikes.length;
-      const busyCount = db.bikes.filter(b => isBikeBusy(b.id)).length;
-      const avgWeekly = bikesCount
-        ? Math.round(db.bikes.reduce((s, b) => s + Number(b.rate || 0), 0) / bikesCount)
-        : 0;
-
-      const planIncome = Math.round(bikesCount * avgWeekly * Number(fm.weeksPerMonth || 3.6));
-      const fixedTotal = fm.fixedExpenses.reduce((s, fx) => s + Number(fx.amount || 0), 0);
-      const reserveTotal = Math.round(planIncome * (Number(fm.reservePct || 0) / 100));
-      const netProfit = planIncome - fixedTotal - reserveTotal;
-
-      const monthlyPerBike = avgWeekly * Number(fm.weeksPerMonth || 3.6) * (1 - Number(fm.reservePct || 0) / 100);
-      const breakEvenBikes = monthlyPerBike > 0 ? Math.ceil(fixedTotal / monthlyPerBike) : 0;
-
-      const activeRentals = db.rentals.filter(r => r.status !== 'done');
-      const depositsTotal = activeRentals.reduce((s, r) => s + Number(r.deposit || 0), 0);
-
-      document.getElementById('fmPlanIncome').textContent = `${planIncome.toLocaleString('uk-UA')} ₴`;
-      document.getElementById('fmPlanHint').textContent = `${bikesCount} скут. × ${avgWeekly} ₴ × ${fm.weeksPerMonth} тиж.`;
-      document.getElementById('fmFixedTotal').textContent = `−${fixedTotal.toLocaleString('uk-UA')} ₴`;
-      document.getElementById('fmReserveTotal').textContent = `−${reserveTotal.toLocaleString('uk-UA')} ₴`;
-      document.getElementById('fmNetProfit').textContent = `${netProfit.toLocaleString('uk-UA')} ₴`;
-      document.getElementById('fmNetProfit').style.color = netProfit >= 0 ? 'var(--green)' : 'var(--red)';
-      document.getElementById('fmBreakEven').textContent = `Точка беззбитковості: ${breakEvenBikes} скут.`;
-
-      document.getElementById('fmFleetStats').textContent = `${bikesCount} скутерів / ${busyCount} в оренді`;
-      document.getElementById('fmAvgWeekly').textContent = `${avgWeekly.toLocaleString('uk-UA')} ₴ / 7 дн.`;
-      document.getElementById('fmSummaryPlanRev').textContent = `${planIncome.toLocaleString('uk-UA')} ₴`;
-      document.getElementById('fmSummaryFixed').textContent = `−${fixedTotal.toLocaleString('uk-UA')} ₴`;
-      document.getElementById('fmSummaryReserve').textContent = `−${reserveTotal.toLocaleString('uk-UA')} ₴`;
-      document.getElementById('fmSummaryProfit').textContent = `${netProfit.toLocaleString('uk-UA')} ₴`;
-      document.getElementById('fmFactIncome').textContent = `${Number(totalFactIncome || 0).toLocaleString('uk-UA')} ₴`;
-      document.getElementById('fmDepositsTotal').textContent = `${depositsTotal.toLocaleString('uk-UA')} ₴`;
-      document.getElementById('fmBreakEvenBikes').textContent = `${breakEvenBikes} з ${bikesCount} скутерів`;
-    }
-
-    function saveFmSettings() {
-      db.fm.weeksPerMonth = parseFloat(document.getElementById('fmWeeksPerMonth').value) || 3.6;
-      db.fm.reservePct = parseFloat(document.getElementById('fmReservePct').value) || 0;
-      saveData();
-    }
-
-    function addFixedExpense() {
-      db.fm.fixedExpenses.push({ id: 'fx_' + Date.now(), name: 'Нова стаття витрат', amount: 500 });
-      saveData();
-    }
-
-    function updateFixedExpense(id, field, val) {
-      const fx = db.fm.fixedExpenses.find(x => x.id === id);
-      if (!fx) return;
-      fx[field] = field === 'amount' ? Number(val || 0) : val;
-      saveData();
-    }
-
-    function deleteFixedExpense(id) {
-      db.fm.fixedExpenses = db.fm.fixedExpenses.filter(x => x.id !== id);
-      saveData();
-    }
-
-    function renderAll() {
-      document.getElementById('navRentalsCount').textContent = db.rentals.filter(r => r.status !== 'done').length;
-      document.getElementById('navBikesCount').textContent = db.bikes.length;
-      renderRentals();
-      if (rentalsDisplayMode === 'calendar') renderCalendar();
-      renderDashboard();
-      renderBikes();
-      renderClients();
-      renderService();
-      renderFinance();
-    }
-
-    /* Modals & CRUD */
-    function openModal(id) { document.getElementById(id).classList.add('open'); }
-    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
-
-    function fillWalletSelects() {
-      const opts = db.wallets.map(w => `<option value="${w.id}">${w.name} (${getWalletBalance(w.id).toLocaleString('uk-UA')} ₴)</option>`).join('');
-      document.getElementById('txWalletId').innerHTML = opts;
-      document.getElementById('txFromWalletId').innerHTML = opts;
-      document.getElementById('txToWalletId').innerHTML = opts;
-      document.getElementById('rWalletId').innerHTML = opts;
-      document.getElementById('sWalletId').innerHTML = opts;
-      if (db.wallets.length > 1) document.getElementById('txToWalletId').selectedIndex = 1;
-    }
-
-    function openTxModal(type = 'income') {
-      fillWalletSelects();
-      document.getElementById('txType').value = type;
-      document.getElementById('txDate').value = offsetDate(0);
-      document.getElementById('txAmount').value = '';
-      document.getElementById('txNote').value = '';
-      toggleTxFields();
-      openModal('txModal');
-    }
-
-    function toggleTxFields() {
-      const type = document.getElementById('txType').value;
-      const isTransfer = type === 'transfer';
-      document.getElementById('txSingleWalletRow').classList.toggle('hidden', isTransfer);
-      document.getElementById('txTransferWalletsRow').classList.toggle('hidden', !isTransfer);
-      document.getElementById('txModalTitle').textContent =
-        type === 'income' ? '+ Додати надходження' :
-        type === 'expense' ? '− Записати витрату' :
-        '⇄ Переказ між рахунками';
-    }
-
-    function saveTx() {
-      const type = document.getElementById('txType').value;
-      const date = document.getElementById('txDate').value || offsetDate(0);
-      const amount = Number(document.getElementById('txAmount').value || 0);
-      const note = document.getElementById('txNote').value.trim();
-
-      if (amount <= 0) {
-        alert('Вкажи суму більше нуля.');
-        return;
-      }
-
-      if (type === 'transfer') {
-        const fromWalletId = document.getElementById('txFromWalletId').value;
-        const toWalletId = document.getElementById('txToWalletId').value;
-        if (!fromWalletId || !toWalletId || fromWalletId === toWalletId) {
-          alert('Обери два різні рахунки для переказу.');
-          return;
-        }
-        addTransaction({
-          type: 'transfer',
-          fromWalletId,
-          toWalletId,
-          amount,
-          category: 'Переказ між рахунками',
-          note: note || `${getWallet(fromWalletId).name} → ${getWallet(toWalletId).name}`,
-          date
-        });
-      } else {
-        const walletId = document.getElementById('txWalletId').value;
-        const category = document.getElementById('txCategory').value;
-        addTransaction({ type, walletId, amount, category, note, date });
-      }
-
-      closeModal('txModal');
-      saveData();
-    }
-
-    function deleteTx(id) {
-      if (!confirm('Видалити цю фінансову операцію?')) return;
-      db.transactions = db.transactions.filter(t => t.id !== id);
-      saveData();
-    }
-
-    function openWalletModal() {
-      document.getElementById('wName').value = '';
-      document.getElementById('wStartBalance').value = '0';
-      document.getElementById('wNote').value = '';
-      openModal('walletModal');
-    }
-
-    function saveWallet() {
-      const name = document.getElementById('wName').value.trim();
-      const startBalance = Number(document.getElementById('wStartBalance').value || 0);
-      const note = document.getElementById('wNote').value.trim();
-      if (!name) {
-        alert('Вкажи назву рахунку.');
-        return;
-      }
-      db.wallets.push({ id: 'w_' + Date.now(), name, startBalance, note });
-      closeModal('walletModal');
-      saveData();
-    }
-
-    function openRentalModal(preselectedBikeId = '', customStartDate = '') {
-      fillWalletSelects();
-      const select = document.getElementById('rBikeId');
-      select.innerHTML = db.bikes.map(b => {
-        const busy = isBikeBusy(b.id);
-        return `<option value="${b.id}" ${b.id === preselectedBikeId ? 'selected' : ''}>
-          Скутер ${b.num} (${b.model}, ${b.battery} • ${b.rate} ₴/тиж.) ${busy ? '— [ЗАЙНЯТИЙ]' : '— [Вільний]'}
-        </option>`;
-      }).join('');
-
-      document.getElementById('rStartDate').value = customStartDate || offsetDate(0);
-      document.getElementById('rPlannedWeeks').value = '2';
-      document.getElementById('rPaidWeeks').value = '1';
-      document.getElementById('rClientName').value = '';
-      document.getElementById('rClientPhone').value = '';
-      document.getElementById('rClientTg').value = '';
-      recalcRentalForm();
-      openModal('rentalModal');
-    }
-
-    function recalcRentalForm() {
-      const bike = getBike(document.getElementById('rBikeId').value || db.bikes[0]?.id);
-      const rate = Number(bike.rate || 3500);
-      const startDate = document.getElementById('rStartDate').value || offsetDate(0);
-      const plannedWeeks = Math.max(1, Number(document.getElementById('rPlannedWeeks').value || 1));
-      const paidWeeks = Math.max(0, Number(document.getElementById('rPaidWeeks').value || 0));
-
-      const plannedEnd = addDaysIso(startDate, plannedWeeks * 7 - 1);
-      const nextPayDate = paidWeeks > 0
-        ? addDaysIso(startDate, paidWeeks * 7 - 1)
-        : startDate;
-
-      document.getElementById('rEndDate').value = plannedEnd;
-      document.getElementById('rAmount').value = paidWeeks > 0 ? paidWeeks * rate : rate;
-
-      const paidText = paidWeeks <= 0
-        ? 'оплата ще не внесена (чекає оплати)'
-        : paidWeeks === 1
-          ? '1-й тиждень'
-          : `1–${paidWeeks} тижні`;
-
-      document.getElementById('rCalcHint').innerHTML =
-        `<strong>Оплачено:</strong> ${paidText} • <strong>Бажаний термін:</strong> ${formatWeeksPlural(plannedWeeks)} (до ${formatDateUA(plannedEnd)})<br>` +
-        `<strong>День оплати:</strong> <u>${formatDateUA(nextPayDate)}</u> (останній день оплаченого періоду по 7 дн.)`;
-    }
-
-    function saveRental() {
-      const bikeId = document.getElementById('rBikeId').value;
-      const clientName = document.getElementById('rClientName').value.trim();
-      const clientPhone = document.getElementById('rClientPhone').value.trim();
-      const clientTg = document.getElementById('rClientTg').value.trim();
-      const startDate = document.getElementById('rStartDate').value;
-      const plannedWeeks = Math.max(1, Number(document.getElementById('rPlannedWeeks').value || 1));
-      const paidWeeks = Math.max(0, Number(document.getElementById('rPaidWeeks').value || 0));
-      const amount = Number(document.getElementById('rAmount').value || 0);
-      const deposit = Number(document.getElementById('rDeposit').value || 0);
-      const walletId = document.getElementById('rWalletId').value;
-
-      if (!clientName || !clientPhone || !startDate) {
-        alert('Заповни ПІБ клієнта, телефон і дату початку.');
-        return;
-      }
-
-      const status = paidWeeks > 0 ? 'active' : 'pending';
-      const numStr = '№' + db.nextRentalNum++;
-
-      db.rentals.unshift({
-        id: 'r_' + Date.now(),
-        number: numStr,
-        bikeId,
-        clientName,
-        clientPhone,
-        clientTg,
-        startDate,
-        plannedWeeks,
-        paidWeeks,
-        amount,
-        deposit,
-        status
-      });
-
-      if (paidWeeks > 0 && amount > 0) {
-        const bike = getBike(bikeId);
-        addTransaction({
-          type: 'income',
-          walletId,
-          amount,
-          category: 'Оренда скутерів',
-          note: `Оренда ${numStr} (${formatPaidWeeksLabel({ paidWeeks })}, ${bike.num}, ${clientName})`,
-          date: startDate
-        });
-      }
-
-      closeModal('rentalModal');
-      saveData();
-    }
-
-    /* Продовження рівно на +1 тиждень (7 днів) */
-    function extendRental(id, weeksToAdd = 1) {
-      const rawR = db.rentals.find(x => x.id === id);
-      if (!rawR) return;
-      const r = normalizeRental(rawR);
-      const addW = Math.max(1, Number(weeksToAdd || 1));
-
-      r.paidWeeks += addW;
-      if (r.plannedWeeks < r.paidWeeks) {
-        r.plannedWeeks = r.paidWeeks;
-      }
-
-      const bike = getBike(r.bikeId);
-      const addAmt = Number(bike.rate || 3500) * addW;
-      r.amount = Number(r.amount || 0) + addAmt;
-      r.status = 'active';
-
-      const newPayDate = getNextPaymentDate(r);
-
-      addTransaction({
-        type: 'income',
-        walletId: db.wallets[0]?.id || 'w_cash',
-        amount: addAmt,
-        category: 'Оренда скутерів',
-        note: `Оплата +${addW} тиж. (7 дн.) по ${r.number} • до ${formatDateUA(newPayDate)} (${r.clientName})`,
-        date: offsetDate(0)
-      });
-
-      Object.assign(rawR, r);
-      saveData();
-    }
-
-    function markPaid(id) {
-      const rawR = db.rentals.find(x => x.id === id);
-      if (!rawR) return;
-      const r = normalizeRental(rawR);
-      const bike = getBike(r.bikeId);
-      const payAmt = Number(r.amount || bike.rate || 3500);
-
-      if (r.paidWeeks <= 0) {
-        r.paidWeeks = 1;
-        r.amount = payAmt;
-      }
-      r.status = 'active';
-
-      if (payAmt > 0) {
-        addTransaction({
-          type: 'income',
-          walletId: db.wallets[0]?.id || 'w_cash',
-          amount: payAmt,
-          category: 'Оренда скутерів',
-          note: `Оплата 1-го тиж. (7 дн.) по ${r.number} (${r.clientName})`,
-          date: offsetDate(0)
-        });
-      }
-
-      Object.assign(rawR, r);
-      saveData();
-    }
-
-    function finishRental(id) {
-      const r = db.rentals.find(x => x.id === id);
-      if (r) {
-        r.status = 'done';
-        saveData();
-      }
-    }
-
-    function deleteRental(id) {
-      if (!confirm('Видалити цей запис оренди?')) return;
-      db.rentals = db.rentals.filter(r => r.id !== id);
-      saveData();
-    }
-
-    function openBikeModal() {
-      document.getElementById('bNum').value = '№' + (db.bikes.length + 1);
-      openModal('bikeModal');
-    }
-
-    function saveBike() {
-      const num = document.getElementById('bNum').value.trim();
-      const model = document.getElementById('bModel').value.trim();
-      const battery = document.getElementById('bBattery').value.trim() || '94 Ah';
-      const rate = Number(document.getElementById('bRate').value || 3500);
-      const note = document.getElementById('bNote').value.trim();
-
-      if (!num || !model) {
-        alert('Вкажи номер і модель скутера.');
-        return;
-      }
-
-      db.bikes.push({ id: 'b_' + Date.now(), num, model, battery, rate, note });
-      closeModal('bikeModal');
-      saveData();
-    }
-
-    function deleteBike(id) {
-      if (isBikeBusy(id)) {
-        alert('Спочатку заверши активну оренду на цьому скутері.');
-        return;
-      }
-      if (!confirm('Видалити скутер із парку?')) return;
-      db.bikes = db.bikes.filter(b => b.id !== id);
-      saveData();
-    }
-
-    function openServiceModal() {
-      fillWalletSelects();
-      const select = document.getElementById('sBikeId');
-      select.innerHTML = db.bikes.map(b => `<option value="${b.id}">Скутер ${b.num} (${b.model})</option>`).join('');
-      document.getElementById('sDate').value = offsetDate(0);
-      document.getElementById('sDesc').value = '';
-      document.getElementById('sCost').value = '';
-      openModal('serviceModal');
-    }
-
-    function saveService() {
-      const bikeId = document.getElementById('sBikeId').value;
-      const date = document.getElementById('sDate').value;
-      const desc = document.getElementById('sDesc').value.trim();
-      const cost = Number(document.getElementById('sCost').value || 0);
-      const walletId = document.getElementById('sWalletId').value;
-
-      if (!desc) {
-        alert('Опиши виконані роботи.');
-        return;
-      }
-
-      db.services.unshift({ id: 's_' + Date.now(), bikeId, date, desc, cost });
-
-      if (cost > 0) {
-        const bike = getBike(bikeId);
-        addTransaction({
-          type: 'expense',
-          walletId,
-          amount: cost,
-          category: 'Гума / Запчастини',
-          note: `ТО ${bike.num}: ${desc}`,
-          date
-        });
-      }
-
-      closeModal('serviceModal');
-      saveData();
-    }
-
-    function deleteService(id) {
-      db.services = db.services.filter(s => s.id !== id);
-      saveData();
-    }
-
-    /* Backup */
-    function exportBackup() {
-      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `befast-crm-backup-${offsetDate(0)}.json`;
-      a.click();
-    }
-
-    function importBackup(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = e => {
-        try {
-          const parsed = JSON.parse(e.target.result);
-          if (parsed.bikes && parsed.rentals) {
-            if (!parsed.wallets) parsed.wallets = JSON.parse(JSON.stringify(defaultData.wallets));
-            if (!parsed.transactions) parsed.transactions = JSON.parse(JSON.stringify(defaultData.transactions));
-            if (!parsed.fm) parsed.fm = JSON.parse(JSON.stringify(defaultData.fm));
-            parsed.rentals = parsed.rentals.map(normalizeRental);
-            db = parsed;
-            saveData();
-            alert('Базу успішно відновлено!');
-          } else {
-            alert('Невірний формат файлу.');
-          }
-        } catch {
-          alert('Помилка читання файлу.');
-        }
-      };
-      reader.readAsText(file);
-    }
-
-    renderAll();
-  </script>
+  </footer>
 </body>
 </html>
