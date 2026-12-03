@@ -6,6 +6,7 @@
   <title>RentCRM — Управління орендою електроскутерів</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Inter', sans-serif; }
@@ -14,17 +15,66 @@
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased">
 
-  <div class="min-h-screen flex flex-col md:flex-row">
+  <!-- Loading Screen -->
+  <div id="loading-screen" class="min-h-screen flex items-center justify-center bg-slate-50">
+    <div class="text-sm text-slate-500 flex items-center gap-2">
+      <div class="w-4 h-4 border-2 border-slate-300 border-t-slate-800 rounded-full animate-spin"></div>
+      Завантаження RentCRM...
+    </div>
+  </div>
+
+  <!-- Login Screen -->
+  <div id="login-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-slate-50">
+    <div class="bg-white w-full max-w-sm rounded-2xl border border-slate-200 shadow-sm p-8">
+      <div class="flex items-center gap-2.5 mb-6">
+        <div class="w-9 h-9 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-sm">RC</div>
+        <div>
+          <h1 class="font-semibold text-slate-900 leading-tight">RentCRM</h1>
+          <p class="text-xs text-slate-500">Вхід у кабінет парку</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Email</label>
+          <input id="login-email" type="email" required placeholder="name@park.ua" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-slate-400">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Пароль</label>
+          <input id="login-password" type="password" required placeholder="••••••••" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-slate-400">
+        </div>
+        <p id="login-error" class="text-xs text-rose-600 hidden"></p>
+        <button type="submit" id="login-btn" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium py-2.5 rounded-lg transition-colors">
+          Увійти
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Blocked Screen -->
+  <div id="blocked-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-slate-50">
+    <div class="bg-white w-full max-w-md rounded-2xl border border-slate-200 p-8 text-center">
+      <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-4">
+        <i data-lucide="lock" class="w-6 h-6"></i>
+      </div>
+      <h2 class="text-lg font-semibold text-slate-900">Доступ призупинено</h2>
+      <p class="text-sm text-slate-500 mt-2">Підписку вашого парку на RentCRM тимчасово заблоковано. Зверніться до адміністратора для продовження.</p>
+      <button onclick="logout()" class="mt-6 px-4 py-2 text-sm font-medium text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50">
+        Вийти з акаунту
+      </button>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div id="app-screen" class="hidden min-h-screen flex flex-col md:flex-row">
     
     <!-- Sidebar -->
     <aside class="w-full md:w-64 bg-white border-b md:border-b-0 md:border-r border-slate-200 flex flex-col justify-between shrink-0">
       <div>
         <div class="h-16 flex items-center justify-between px-6 border-b border-slate-100">
           <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-sm">
-              RC
-            </div>
-            <span class="font-semibold text-slate-900 tracking-tight">RentCRM</span>
+            <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-sm">RC</div>
+            <span id="sidebar-park-name" class="font-semibold text-slate-900 tracking-tight truncate max-w-[120px]">RentCRM</span>
           </div>
           <span id="role-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Парк</span>
         </div>
@@ -52,15 +102,24 @@
         </nav>
       </div>
 
-      <!-- Role Switcher (For Demo / Stage 1) -->
-      <div class="p-4 border-t border-slate-100 bg-slate-50/50">
-        <p class="text-[11px] font-medium text-slate-400 uppercase tracking-wider mb-2">Режим перегляду</p>
-        <div class="grid grid-cols-2 gap-1 bg-slate-200/70 p-1 rounded-lg">
-          <button id="btn-role-park" onclick="switchRole('park')" class="text-xs font-medium py-1.5 rounded-md transition-all">
-            Кабінет парку
-          </button>
-          <button id="btn-role-admin" onclick="switchRole('superadmin')" class="text-xs font-medium py-1.5 rounded-md transition-all">
-            Супер-адмін
+      <!-- Footer: Role Switcher (Superadmin only) + Logout -->
+      <div class="p-4 border-t border-slate-100 bg-slate-50/50 space-y-3">
+        <div id="superadmin-switcher" class="hidden">
+          <p class="text-[11px] font-medium text-slate-400 uppercase tracking-wider mb-2">Режим перегляду</p>
+          <div class="grid grid-cols-2 gap-1 bg-slate-200/70 p-1 rounded-lg">
+            <button id="btn-role-park" onclick="switchViewMode('park')" class="text-xs font-medium py-1.5 rounded-md transition-all">
+              Мій парк
+            </button>
+            <button id="btn-role-admin" onclick="switchViewMode('superadmin')" class="text-xs font-medium py-1.5 rounded-md transition-all">
+              Супер-адмін
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-1">
+          <span id="user-email-label" class="text-xs text-slate-500 truncate max-w-[160px]"></span>
+          <button onclick="logout()" title="Вийти" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50 transition-colors">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
           </button>
         </div>
       </div>
@@ -68,10 +127,12 @@
 
     <!-- Main Content -->
     <main class="flex-1 flex flex-col min-w-0">
-      <!-- Top Header -->
       <header class="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between sticky top-0 z-10">
         <h1 id="page-title" class="text-lg font-semibold text-slate-900">Дашборд</h1>
         <div class="flex items-center gap-3">
+          <button onclick="loadAllData()" title="Оновити дані" class="p-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          </button>
           <button id="header-action-btn" class="hidden bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors flex items-center gap-2">
             <i data-lucide="plus" class="w-4 h-4"></i>
             <span id="header-action-text">Додати</span>
@@ -79,7 +140,6 @@
         </div>
       </header>
 
-      <!-- Dynamic View Container -->
       <div id="content" class="p-6 max-w-7xl w-full mx-auto"></div>
     </main>
   </div>
@@ -104,7 +164,25 @@
   </div>
 
   <script>
-    // --- Initial Demo Data ---
+    // --- Supabase Config ---
+    const SUPABASE_URL = 'https://edzryurrokvreosddqbz.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_EUdTikEBHQ_fKmAQIroq-w_Czrk_1U0';
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // --- App State ---
+    let currentUser = null;
+    let currentProfile = null;
+    let currentPark = null;
+    let viewMode = 'park'; // 'park' | 'superadmin'
+    let currentTab = 'dashboard';
+
+    let state = {
+      scooters: [],
+      clients: [],
+      rentals: [],
+      parks: []
+    };
+
     const today = new Date();
     const formatDate = (d) => d.toISOString().split('T')[0];
     const addDays = (d, days) => {
@@ -113,36 +191,11 @@
       return formatDate(res);
     };
 
-    const DEFAULT_DATA = {
-      scooters: [
-        { id: 1, model: 'Yadea G5 Pro', code: 'SC-001', battery: 'BAT-104', status: 'rented', rateDay: 350, rateWeek: 1900 },
-        { id: 2, model: 'NIU NQi Sport', code: 'SC-002', battery: 'BAT-109', status: 'rented', rateDay: 350, rateWeek: 1900 },
-        { id: 3, model: 'Yadea G5 Pro', code: 'SC-003', battery: 'BAT-112', status: 'free', rateDay: 350, rateWeek: 1900 },
-        { id: 4, model: 'Segway E110S', code: 'SC-004', battery: 'BAT-115', status: 'repair', rateDay: 300, rateWeek: 1700 }
-      ],
-      clients: [
-        { id: 1, name: 'Олександр Коваленко', phone: '+380 67 123 45 67', telegram: '@alex_glovo', deposit: 2000, note: "Кур'єр Glovo" },
-        { id: 2, name: 'Максим Ткаченко', phone: '+380 93 987 65 43', telegram: '@max_bolt', deposit: 2000, note: "Кур'єр Bolt Food" },
-        { id: 3, name: 'Ірина Мельник', phone: '+380 50 555 11 22', telegram: '@iryna_m', deposit: 1500, note: 'Турист (подобово)' }
-      ],
-      rentals: [
-        { id: 1, scooterId: 1, clientId: 1, startDate: addDays(today, -8), nextPaymentDate: addDays(today, -1), amount: 1900, status: 'active' },
-        { id: 2, scooterId: 2, clientId: 2, startDate: addDays(today, -6), nextPaymentDate: addDays(today, 1), amount: 1900, status: 'active' }
-      ],
-      parks: [
-        { id: 1, name: 'MotoLviv Rent (Мій парк)', owner: 'alex@rentcrm.ua', limit: 50, scootersCount: 4, subUntil: addDays(today, 180), active: true },
-        { id: 2, name: 'Kyiv EcoRide', owner: 'info@ecoride.kyiv.ua', limit: 30, scootersCount: 24, subUntil: addDays(today, 25), active: true },
-        { id: 3, name: 'Odesa Scooter Hub', owner: 'hub@odesa.ua', limit: 20, scootersCount: 12, subUntil: addDays(today, -2), active: false }
-      ]
-    };
-
-    // --- State Management ---
-    let state = JSON.parse(localStorage.getItem('rentCRM_data_v1')) || DEFAULT_DATA;
-    let currentRole = 'park'; // 'park' | 'superadmin'
-    let currentTab = 'dashboard';
-
-    function saveData() {
-      localStorage.setItem('rentCRM_data_v1', JSON.stringify(state));
+    function showScreen(screenId) {
+      ['loading-screen', 'login-screen', 'blocked-screen', 'app-screen'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== screenId);
+      });
+      lucide.createIcons();
     }
 
     function showToast(msg) {
@@ -152,13 +205,112 @@
       setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
     }
 
+    // --- Auth ---
+    async function initAuth() {
+      const { data: { session } } = await db.auth.getSession();
+      if (session) {
+        await handleUserLoggedIn(session.user);
+      } else {
+        showScreen('login-screen');
+      }
+    }
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      const errEl = document.getElementById('login-error');
+      const btn = document.getElementById('login-btn');
+
+      errEl.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Вхід...';
+
+      const { data, error } = await db.auth.signInWithPassword({ email, password });
+      btn.disabled = false;
+      btn.textContent = 'Увійти';
+
+      if (error) {
+        errEl.textContent = 'Невірний email або пароль';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      await handleUserLoggedIn(data.user);
+    });
+
+    async function handleUserLoggedIn(user) {
+      currentUser = user;
+      const { data: profile, error } = await db.from('profiles').select('*').eq('id', user.id).single();
+
+      if (error || !profile) {
+        alert('Профіль не знайдено в базі. Зверніться до адміністратора.');
+        await logout();
+        return;
+      }
+
+      currentProfile = profile;
+      document.getElementById('user-email-label').textContent = profile.email;
+
+      if (profile.park_id) {
+        const { data: park } = await db.from('parks').select('*').eq('id', profile.park_id).single();
+        currentPark = park;
+        if (park) {
+          document.getElementById('sidebar-park-name').textContent = park.name;
+          if (!park.active && profile.role !== 'superadmin') {
+            showScreen('blocked-screen');
+            return;
+          }
+        }
+      }
+
+      if (profile.role === 'superadmin') {
+        document.getElementById('superadmin-switcher').classList.remove('hidden');
+      } else {
+        document.getElementById('superadmin-switcher').classList.add('hidden');
+      }
+
+      await loadAllData();
+      showScreen('app-screen');
+      switchViewMode('park');
+    }
+
+    async function logout() {
+      await db.auth.signOut();
+      currentUser = null;
+      currentProfile = null;
+      showScreen('login-screen');
+    }
+
+    // --- Data Loading ---
+    async function loadAllData() {
+      if (!currentProfile) return;
+
+      const parkId = currentProfile.park_id;
+      const [scootersRes, clientsRes, rentalsRes] = await Promise.all([
+        db.from('scooters').select('*').eq('park_id', parkId).order('created_at', { ascending: false }),
+        db.from('clients').select('*').eq('park_id', parkId).order('created_at', { ascending: false }),
+        db.from('rentals').select('*').eq('park_id', parkId).order('created_at', { ascending: false })
+      ]);
+
+      state.scooters = scootersRes.data || [];
+      state.clients = clientsRes.data || [];
+      state.rentals = rentalsRes.data || [];
+
+      if (currentProfile.role === 'superadmin') {
+        const { data: parks } = await db.from('parks').select('*').order('created_at', { ascending: false });
+        state.parks = parks || [];
+      }
+
+      render();
+    }
+
     // --- Helpers ---
     function getRentalStatusInfo(rental) {
       if (rental.status === 'completed') {
-        return { label: 'Завершена', classes: 'bg-slate-100 text-slate-600' };
+        return { label: 'Завершена', classes: 'bg-slate-100 text-slate-600', urgent: false };
       }
       const todayStr = formatDate(new Date());
-      const diffTime = new Date(rental.nextPaymentDate) - new Date(todayStr);
+      const diffTime = new Date(rental.next_payment_date) - new Date(todayStr);
       const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
       if (diffDays < 0) return { label: `Прострочено (${Math.abs(diffDays)} дн.)`, classes: 'bg-rose-50 text-rose-700 border border-rose-200', urgent: true };
@@ -175,17 +327,17 @@
       return map[status] || status;
     }
 
-    // --- Navigation & Role Switching ---
-    function switchRole(role) {
-      currentRole = role;
-      document.getElementById('nav-park').classList.toggle('hidden', role !== 'park');
-      document.getElementById('nav-superadmin').classList.toggle('hidden', role !== 'superadmin');
-      document.getElementById('role-badge').textContent = role === 'park' ? 'Парк' : 'SaaS Admin';
+    // --- Navigation ---
+    function switchViewMode(mode) {
+      viewMode = mode;
+      document.getElementById('nav-park').classList.toggle('hidden', mode !== 'park');
+      document.getElementById('nav-superadmin').classList.toggle('hidden', mode !== 'superadmin');
+      document.getElementById('role-badge').textContent = mode === 'park' ? 'Парк' : 'SaaS Admin';
 
       const btnPark = document.getElementById('btn-role-park');
       const btnAdmin = document.getElementById('btn-role-admin');
       
-      if (role === 'park') {
+      if (mode === 'park') {
         btnPark.className = 'text-xs font-medium py-1.5 rounded-md bg-white text-slate-900 shadow-sm';
         btnAdmin.className = 'text-xs font-medium py-1.5 rounded-md text-slate-500 hover:text-slate-700';
         setTab('dashboard');
@@ -207,7 +359,7 @@
       render();
     }
 
-    // --- Views Rendering ---
+    // --- Render Views ---
     function render() {
       const container = document.getElementById('content');
       const titleEl = document.getElementById('page-title');
@@ -285,8 +437,8 @@
           ` : `
             <div class="divide-y divide-slate-100">
               ${urgentRentals.map(r => {
-                const client = state.clients.find(c => c.id == r.clientId) || { name: 'Невідомий', telegram: '' };
-                const scooter = state.scooters.find(s => s.id == r.scooterId) || { code: '—', model: '' };
+                const client = state.clients.find(c => c.id === r.client_id) || { name: 'Невідомий', telegram: '' };
+                const scooter = state.scooters.find(s => s.id === r.scooter_id) || { code: '—', model: '' };
                 const statusInfo = getRentalStatusInfo(r);
                 return `
                   <div class="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -295,13 +447,13 @@
                         <span class="font-medium text-slate-900 text-sm">${client.name}</span>
                         <span class="px-2 py-0.5 rounded-full text-xs font-medium ${statusInfo.classes}">${statusInfo.label}</span>
                       </div>
-                      <p class="text-xs text-slate-500 mt-1">${scooter.code} (${scooter.model}) • До сплати: <b>${r.amount} ₴</b> • Дата: ${r.nextPaymentDate}</p>
+                      <p class="text-xs text-slate-500 mt-1">${scooter.code} (${scooter.model}) • До сплати: <b>${r.amount} ₴</b> • Дата: ${r.next_payment_date}</p>
                     </div>
                     <div class="flex items-center gap-2">
-                      <button onclick="sendTgReminder('${client.telegram}')" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 flex items-center gap-1.5">
+                      <button onclick="sendTgReminder('${client.telegram || ''}')" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 flex items-center gap-1.5">
                         <i data-lucide="send" class="w-3.5 h-3.5"></i> Нагадати в TG
                       </button>
-                      <button onclick="extendPayment(${r.id})" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 hover:bg-slate-800 text-white">
+                      <button onclick="extendPayment('${r.id}', '${r.next_payment_date}')" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 hover:bg-slate-800 text-white">
                         Оплачено (+7 дн)
                       </button>
                     </div>
@@ -315,6 +467,10 @@
     }
 
     function renderRentals(container) {
+      if (state.rentals.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">Оренд поки немає. Натисніть «Нова оренда», щоб видати перший скутер.</div>`;
+        return;
+      }
       container.innerHTML = `
         <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
           <table class="w-full text-left border-collapse">
@@ -330,8 +486,8 @@
             </thead>
             <tbody class="divide-y divide-slate-100 text-sm">
               ${state.rentals.map(r => {
-                const client = state.clients.find(c => c.id == r.clientId) || { name: '—', telegram: '' };
-                const scooter = state.scooters.find(s => s.id == r.scooterId) || { code: '—', model: '' };
+                const client = state.clients.find(c => c.id === r.client_id) || { name: '—', telegram: '', phone: '' };
+                const scooter = state.scooters.find(s => s.id === r.scooter_id) || { code: '—', model: '' };
                 const statusInfo = getRentalStatusInfo(r);
                 return `
                   <tr class="hover:bg-slate-50/50">
@@ -344,8 +500,8 @@
                       <div class="text-xs text-slate-500">${scooter.model}</div>
                     </td>
                     <td class="py-3.5 px-4 text-xs text-slate-600">
-                      <div>З: ${r.startDate}</div>
-                      <div class="font-medium text-slate-900 mt-0.5">До: ${r.nextPaymentDate}</div>
+                      <div>З: ${r.start_date}</div>
+                      <div class="font-medium text-slate-900 mt-0.5">До: ${r.next_payment_date}</div>
                     </td>
                     <td class="py-3.5 px-4 font-medium text-slate-900">${r.amount} ₴</td>
                     <td class="py-3.5 px-4">
@@ -353,13 +509,13 @@
                     </td>
                     <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
                       ${r.status === 'active' ? `
-                        <button onclick="sendTgReminder('${client.telegram}')" title="Нагадати в Telegram" class="p-1.5 text-slate-500 hover:text-slate-900 rounded-md hover:bg-slate-100">
+                        <button onclick="sendTgReminder('${client.telegram || ''}')" title="Нагадати в Telegram" class="p-1.5 text-slate-500 hover:text-slate-900 rounded-md hover:bg-slate-100">
                           <i data-lucide="send" class="w-4 h-4"></i>
                         </button>
-                        <button onclick="extendPayment(${r.id})" title="Оплачено (+7 днів)" class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-md">
+                        <button onclick="extendPayment('${r.id}', '${r.next_payment_date}')" title="Оплачено (+7 днів)" class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-md">
                           <i data-lucide="check-circle" class="w-4 h-4"></i>
                         </button>
-                        <button onclick="completeRental(${r.id})" title="Завершити оренду" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-md">
+                        <button onclick="completeRental('${r.id}', '${r.scooter_id}')" title="Завершити оренду" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-md">
                           <i data-lucide="log-out" class="w-4 h-4"></i>
                         </button>
                       ` : '<span class="text-xs text-slate-400">Закрито</span>'}
@@ -374,6 +530,10 @@
     }
 
     function renderScooters(container) {
+      if (state.scooters.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">Автопарк порожній. Додайте свій перший скутер.</div>`;
+        return;
+      }
       container.innerHTML = `
         <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
           <table class="w-full text-left border-collapse">
@@ -392,15 +552,15 @@
                 <tr class="hover:bg-slate-50/50">
                   <td class="py-3.5 px-4 font-medium text-slate-900">${s.code}</td>
                   <td class="py-3.5 px-4 text-slate-700">${s.model}</td>
-                  <td class="py-3.5 px-4 text-slate-500 text-xs font-mono">${s.battery}</td>
-                  <td class="py-3.5 px-4 text-slate-700">${s.rateDay} ₴ / ${s.rateWeek} ₴</td>
+                  <td class="py-3.5 px-4 text-slate-500 text-xs font-mono">${s.battery || '—'}</td>
+                  <td class="py-3.5 px-4 text-slate-700">${s.rate_day} ₴ / ${s.rate_week} ₴</td>
                   <td class="py-3.5 px-4">${getScooterStatusBadge(s.status)}</td>
                   <td class="py-3.5 px-4 text-right space-x-1">
                     ${s.status !== 'rented' ? `
-                      <button onclick="toggleScooterRepair(${s.id})" title="В ремонт / З ремонту" class="p-1.5 text-slate-500 hover:text-amber-600 rounded-md hover:bg-amber-50">
+                      <button onclick="toggleScooterRepair('${s.id}', '${s.status}')" title="В ремонт / З ремонту" class="p-1.5 text-slate-500 hover:text-amber-600 rounded-md hover:bg-amber-50">
                         <i data-lucide="wrench" class="w-4 h-4"></i>
                       </button>
-                      <button onclick="deleteItem('scooters', ${s.id})" title="Видалити" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50">
+                      <button onclick="deleteRow('scooters', '${s.id}')" title="Видалити" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50">
                         <i data-lucide="trash-2" class="w-4 h-4"></i>
                       </button>
                     ` : '<span class="text-xs text-slate-400">В оренді</span>'}
@@ -414,6 +574,10 @@
     }
 
     function renderClients(container) {
+      if (state.clients.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">База клієнтів порожня. Додайте першого орендаря.</div>`;
+        return;
+      }
       container.innerHTML = `
         <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
           <table class="w-full text-left border-collapse">
@@ -436,7 +600,7 @@
                   <td class="py-3.5 px-4 font-medium text-slate-900">${c.deposit} ₴</td>
                   <td class="py-3.5 px-4 text-slate-500 text-xs">${c.note || '—'}</td>
                   <td class="py-3.5 px-4 text-right">
-                    <button onclick="deleteItem('clients', ${c.id})" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50">
+                    <button onclick="deleteRow('clients', '${c.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50">
                       <i data-lucide="trash-2" class="w-4 h-4"></i>
                     </button>
                   </td>
@@ -456,7 +620,7 @@
               <tr class="border-b border-slate-200 bg-slate-50/50 text-xs font-medium text-slate-500 uppercase">
                 <th class="py-3.5 px-4">Назва парку</th>
                 <th class="py-3.5 px-4">Власник (Email)</th>
-                <th class="py-3.5 px-4">Скутери / Ліміт</th>
+                <th class="py-3.5 px-4">Ліміт скутерів</th>
                 <th class="py-3.5 px-4">Підписка до</th>
                 <th class="py-3.5 px-4">Статус</th>
                 <th class="py-3.5 px-4 text-right">Доступ</th>
@@ -466,16 +630,16 @@
               ${state.parks.map(p => `
                 <tr class="hover:bg-slate-50/50">
                   <td class="py-3.5 px-4 font-medium text-slate-900">${p.name}</td>
-                  <td class="py-3.5 px-4 text-slate-600">${p.owner}</td>
-                  <td class="py-3.5 px-4 text-slate-700">${p.scootersCount} / ${p.limit}</td>
-                  <td class="py-3.5 px-4 text-slate-600">${p.subUntil}</td>
+                  <td class="py-3.5 px-4 text-slate-600">${p.owner_email}</td>
+                  <td class="py-3.5 px-4 text-slate-700">${p.scooter_limit}</td>
+                  <td class="py-3.5 px-4 text-slate-600">${p.sub_until}</td>
                   <td class="py-3.5 px-4">
                     ${p.active 
                       ? '<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">Активний</span>' 
                       : '<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200">Заблоковано</span>'}
                   </td>
                   <td class="py-3.5 px-4 text-right">
-                    <button onclick="toggleParkStatus(${p.id})" class="px-3 py-1.5 text-xs font-medium rounded-lg border ${p.active ? 'border-rose-200 text-rose-600 hover:bg-rose-50' : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'}">
+                    <button onclick="toggleParkStatus('${p.id}', ${p.active})" class="px-3 py-1.5 text-xs font-medium rounded-lg border ${p.active ? 'border-rose-200 text-rose-600 hover:bg-rose-50' : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'}">
                       ${p.active ? 'Заблокувати' : 'Активувати'}
                     </button>
                   </td>
@@ -487,58 +651,46 @@
       `;
     }
 
-    // --- Actions ---
+    // --- Database Actions ---
     function sendTgReminder(username) {
       if (!username) return showToast('У клієнта не вказаний Telegram');
       showToast(`Нагадування для ${username} (бот підключиться на Етапі 4)`);
     }
 
-    function extendPayment(rentalId) {
-      const r = state.rentals.find(x => x.id === rentalId);
-      if (r) {
-        r.nextPaymentDate = addDays(new Date(r.nextPaymentDate), 7);
-        saveData();
-        render();
-        showToast('Оплату зафіксовано. Наступну дату продовжено на 7 днів.');
-      }
+    async function extendPayment(rentalId, currentDate) {
+      const nextDate = addDays(new Date(currentDate), 7);
+      const { error } = await db.from('rentals').update({ next_payment_date: nextDate }).eq('id', rentalId);
+      if (error) return showToast('Помилка оновлення');
+      showToast('Оплату зафіксовано (+7 днів)');
+      await loadAllData();
     }
 
-    function completeRental(rentalId) {
-      const r = state.rentals.find(x => x.id === rentalId);
-      if (r) {
-        r.status = 'completed';
-        const s = state.scooters.find(x => x.id == r.scooterId);
-        if (s) s.status = 'free';
-        saveData();
-        render();
-        showToast('Оренду завершено. Скутер знову вільний.');
-      }
+    async function completeRental(rentalId, scooterId) {
+      if (!confirm('Завершити оренду та повернути скутер у вільні?')) return;
+      await db.from('rentals').update({ status: 'completed' }).eq('id', rentalId);
+      if (scooterId) await db.from('scooters').update({ status: 'free' }).eq('id', scooterId);
+      showToast('Оренду завершено');
+      await loadAllData();
     }
 
-    function toggleScooterRepair(id) {
-      const s = state.scooters.find(x => x.id === id);
-      if (s) {
-        s.status = s.status === 'repair' ? 'free' : 'repair';
-        saveData();
-        render();
-      }
+    async function toggleScooterRepair(id, currentStatus) {
+      const nextStatus = currentStatus === 'repair' ? 'free' : 'repair';
+      await db.from('scooters').update({ status: nextStatus }).eq('id', id);
+      await loadAllData();
     }
 
-    function toggleParkStatus(id) {
-      const p = state.parks.find(x => x.id === id);
-      if (p) {
-        p.active = !p.active;
-        saveData();
-        render();
-        showToast(p.active ? `Парк "${p.name}" активовано` : `Парк "${p.name}" заблоковано`);
-      }
+    async function toggleParkStatus(id, currentActive) {
+      await db.from('parks').update({ active: !currentActive }).eq('id', id);
+      showToast(!currentActive ? 'Парк активовано' : 'Парк заблоковано');
+      await loadAllData();
     }
 
-    function deleteItem(collection, id) {
-      if (!confirm('Видалити цей запис?')) return;
-      state[collection] = state[collection].filter(x => x.id !== id);
-      saveData();
-      render();
+    async function deleteRow(table, id) {
+      if (!confirm('Видалити цей запис назавжди?')) return;
+      const { error } = await db.from(table).delete().eq('id', id);
+      if (error) return showToast('Не вдалося видалити запис');
+      showToast('Видалено');
+      await loadAllData();
     }
 
     // --- Modals ---
@@ -551,9 +703,9 @@
           <button type="submit" class="px-4 py-2 text-sm font-medium bg-slate-900 hover:bg-slate-800 text-white rounded-lg">Зберегти</button>
         </div>
       `;
-      form.onsubmit = (e) => {
+      form.onsubmit = async (e) => {
         e.preventDefault();
-        onSubmit(new FormData(form));
+        await onSubmit(new FormData(form));
         closeModal();
       };
       const modal = document.getElementById('modal');
@@ -573,26 +725,26 @@
       openModal('Додати скутер', `
         <div><label class="block text-xs font-medium text-slate-600 mb-1">Модель</label><input name="model" required placeholder="Yadea G5 Pro" class="${inputClass}"></div>
         <div class="grid grid-cols-2 gap-3">
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">Номер / VIN</label><input name="code" required placeholder="SC-005" class="${inputClass}"></div>
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">Акумулятор</label><input name="battery" required placeholder="BAT-120" class="${inputClass}"></div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Номер / VIN</label><input name="code" required placeholder="SC-001" class="${inputClass}"></div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Акумулятор</label><input name="battery" placeholder="BAT-101" class="${inputClass}"></div>
         </div>
         <div class="grid grid-cols-2 gap-3">
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">Тариф (Доба, ₴)</label><input name="rateDay" type="number" required value="350" class="${inputClass}"></div>
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">Тариф (Тиждень, ₴)</label><input name="rateWeek" type="number" required value="1900" class="${inputClass}"></div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Тариф (Доба, ₴)</label><input name="rate_day" type="number" required value="350" class="${inputClass}"></div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Тариф (Тиждень, ₴)</label><input name="rate_week" type="number" required value="1900" class="${inputClass}"></div>
         </div>
-      `, (fd) => {
-        state.scooters.push({
-          id: Date.now(),
+      `, async (fd) => {
+        const { error } = await db.from('scooters').insert({
+          park_id: currentProfile.park_id,
           model: fd.get('model'),
           code: fd.get('code'),
           battery: fd.get('battery'),
-          rateDay: Number(fd.get('rateDay')),
-          rateWeek: Number(fd.get('rateWeek')),
+          rate_day: Number(fd.get('rate_day')),
+          rate_week: Number(fd.get('rate_week')),
           status: 'free'
         });
-        saveData();
-        render();
-        showToast('Скутер додано в автопарк');
+        if (error) return showToast('Помилка збереження');
+        showToast('Скутер додано');
+        await loadAllData();
       });
     }
 
@@ -607,87 +759,85 @@
           <div><label class="block text-xs font-medium text-slate-600 mb-1">Застава (₴)</label><input name="deposit" type="number" value="2000" class="${inputClass}"></div>
           <div><label class="block text-xs font-medium text-slate-600 mb-1">Примітка</label><input name="note" placeholder="Кур'єр Glovo" class="${inputClass}"></div>
         </div>
-      `, (fd) => {
-        state.clients.push({
-          id: Date.now(),
+      `, async (fd) => {
+        const { error } = await db.from('clients').insert({
+          park_id: currentProfile.park_id,
           name: fd.get('name'),
           phone: fd.get('phone'),
           telegram: fd.get('telegram'),
           deposit: Number(fd.get('deposit')),
           note: fd.get('note')
         });
-        saveData();
-        render();
+        if (error) return showToast('Помилка збереження');
         showToast('Клієнта додано');
+        await loadAllData();
       });
     }
 
     function openAddRentalModal() {
       const freeScooters = state.scooters.filter(s => s.status === 'free');
       if (freeScooters.length === 0) return showToast('Немає вільних скутерів для видачі');
+      if (state.clients.length === 0) return showToast('Спочатку додайте хоча б одного клієнта');
 
       openModal('Оформити оренду', `
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">Скутер</label>
-          <select name="scooterId" class="${inputClass}">
-            ${freeScooters.map(s => `<option value="${s.id}">${s.code} — ${s.model} (${s.rateWeek} ₴/тиж)</option>`).join('')}
+          <select name="scooter_id" class="${inputClass}">
+            ${freeScooters.map(s => `<option value="${s.id}">${s.code} — ${s.model} (${s.rate_week} ₴/тиж)</option>`).join('')}
           </select>
         </div>
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">Клієнт</label>
-          <select name="clientId" class="${inputClass}">
+          <select name="client_id" class="${inputClass}">
             ${state.clients.map(c => `<option value="${c.id}">${c.name} (${c.phone})</option>`).join('')}
           </select>
         </div>
         <div class="grid grid-cols-2 gap-3">
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">Дата наступної оплати</label><input name="nextPaymentDate" type="date" required value="${addDays(today, 7)}" class="${inputClass}"></div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Дата наступної оплати</label><input name="next_payment_date" type="date" required value="${addDays(today, 7)}" class="${inputClass}"></div>
           <div><label class="block text-xs font-medium text-slate-600 mb-1">Сума оплати (₴)</label><input name="amount" type="number" required value="1900" class="${inputClass}"></div>
         </div>
-      `, (fd) => {
-        const scooterId = Number(fd.get('scooterId'));
-        state.rentals.unshift({
-          id: Date.now(),
-          scooterId,
-          clientId: Number(fd.get('clientId')),
-          startDate: formatDate(new Date()),
-          nextPaymentDate: fd.get('nextPaymentDate'),
+      `, async (fd) => {
+        const scooterId = fd.get('scooter_id');
+        const { error } = await db.from('rentals').insert({
+          park_id: currentProfile.park_id,
+          scooter_id: scooterId,
+          client_id: fd.get('client_id'),
+          start_date: formatDate(new Date()),
+          next_payment_date: fd.get('next_payment_date'),
           amount: Number(fd.get('amount')),
           status: 'active'
         });
-        const s = state.scooters.find(x => x.id === scooterId);
-        if (s) s.status = 'rented';
-        saveData();
-        render();
+        if (error) return showToast('Помилка оформлення оренди');
+        await db.from('scooters').update({ status: 'rented' }).eq('id', scooterId);
         showToast('Оренду оформлено');
+        await loadAllData();
       });
     }
 
     function openAddParkModal() {
       openModal('Підключити новий парк', `
         <div><label class="block text-xs font-medium text-slate-600 mb-1">Назва парку</label><input name="name" required placeholder="Dnipro Electro" class="${inputClass}"></div>
-        <div><label class="block text-xs font-medium text-slate-600 mb-1">Email власника</label><input name="owner" type="email" required placeholder="owner@park.ua" class="${inputClass}"></div>
+        <div><label class="block text-xs font-medium text-slate-600 mb-1">Email власника</label><input name="owner_email" type="email" required placeholder="owner@park.ua" class="${inputClass}"></div>
         <div class="grid grid-cols-2 gap-3">
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">Ліміт скутерів</label><input name="limit" type="number" required value="20" class="${inputClass}"></div>
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">Підписка до</label><input name="subUntil" type="date" required value="${addDays(today, 30)}" class="${inputClass}"></div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Ліміт скутерів</label><input name="scooter_limit" type="number" required value="20" class="${inputClass}"></div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Підписка до</label><input name="sub_until" type="date" required value="${addDays(today, 30)}" class="${inputClass}"></div>
         </div>
-      `, (fd) => {
-        state.parks.push({
-          id: Date.now(),
+      `, async (fd) => {
+        const { error } = await db.from('parks').insert({
           name: fd.get('name'),
-          owner: fd.get('owner'),
-          limit: Number(fd.get('limit')),
-          scootersCount: 0,
-          subUntil: fd.get('subUntil'),
+          owner_email: fd.get('owner_email'),
+          scooter_limit: Number(fd.get('scooter_limit')),
+          sub_until: fd.get('sub_until'),
           active: true
         });
-        saveData();
-        render();
-        showToast('Новий парк додано');
+        if (error) return showToast('Помилка створення парку');
+        showToast('Парк додано в базу');
+        await loadAllData();
       });
     }
 
-    // Init
-    switchRole('park');
+    // Start
+    initAuth();
   </script>
 </body>
 </html>
