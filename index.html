@@ -467,7 +467,7 @@
                 <tr class="hover:bg-slate-50/50">
                   <td class="py-3.5 px-4 font-medium text-slate-900">${p.name}</td>
                   <td class="py-3.5 px-4 text-slate-600">${p.owner}</td>
-                  <td class="py-3.5 px-4 text-slate-700">${p.scootersCount} /${p.limit}</td>
+                  <td class="py-3.5 px-4 text-slate-700">${p.scootersCount} / ${p.limit}</td>
                   <td class="py-3.5 px-4 text-slate-600">${p.subUntil}</td>
                   <td class="py-3.5 px-4">
                     ${p.active 
@@ -518,4 +518,176 @@
     function toggleScooterRepair(id) {
       const s = state.scooters.find(x => x.id === id);
       if (s) {
-        s.status = s.status === 'repair' ? '
+        s.status = s.status === 'repair' ? 'free' : 'repair';
+        saveData();
+        render();
+      }
+    }
+
+    function toggleParkStatus(id) {
+      const p = state.parks.find(x => x.id === id);
+      if (p) {
+        p.active = !p.active;
+        saveData();
+        render();
+        showToast(p.active ? `Парк "${p.name}" активовано` : `Парк "${p.name}" заблоковано`);
+      }
+    }
+
+    function deleteItem(collection, id) {
+      if (!confirm('Видалити цей запис?')) return;
+      state[collection] = state[collection].filter(x => x.id !== id);
+      saveData();
+      render();
+    }
+
+    // --- Modals ---
+    function openModal(title, formHtml, onSubmit) {
+      document.getElementById('modal-title').textContent = title;
+      const form = document.getElementById('modal-form');
+      form.innerHTML = formHtml + `
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Скасувати</button>
+          <button type="submit" class="px-4 py-2 text-sm font-medium bg-slate-900 hover:bg-slate-800 text-white rounded-lg">Зберегти</button>
+        </div>
+      `;
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        onSubmit(new FormData(form));
+        closeModal();
+      };
+      const modal = document.getElementById('modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    const inputClass = "w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-slate-400";
+
+    function openAddScooterModal() {
+      openModal('Додати скутер', `
+        <div><label class="block text-xs font-medium text-slate-600 mb-1">Модель</label><input name="model" required placeholder="Yadea G5 Pro" class="${inputClass}"></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Номер / VIN</label><input name="code" required placeholder="SC-005" class="${inputClass}"></div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Акумулятор</label><input name="battery" required placeholder="BAT-120" class="${inputClass}"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Тариф (Доба, ₴)</label><input name="rateDay" type="number" required value="350" class="${inputClass}"></div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Тариф (Тиждень, ₴)</label><input name="rateWeek" type="number" required value="1900" class="${inputClass}"></div>
+        </div>
+      `, (fd) => {
+        state.scooters.push({
+          id: Date.now(),
+          model: fd.get('model'),
+          code: fd.get('code'),
+          battery: fd.get('battery'),
+          rateDay: Number(fd.get('rateDay')),
+          rateWeek: Number(fd.get('rateWeek')),
+          status: 'free'
+        });
+        saveData();
+        render();
+        showToast('Скутер додано в автопарк');
+      });
+    }
+
+    function openAddClientModal() {
+      openModal('Додати клієнта', `
+        <div><label class="block text-xs font-medium text-slate-600 mb-1">ПІБ</label><input name="name" required placeholder="Іван Петренко" class="${inputClass}"></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Телефон</label><input name="phone" required placeholder="+380..." class="${inputClass}"></div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Telegram</label><input name="telegram" placeholder="@username" class="${inputClass}"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Застава (₴)</label><input name="deposit" type="number" value="2000" class="${inputClass}"></div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Примітка</label><input name="note" placeholder="Кур'єр Glovo" class="${inputClass}"></div>
+        </div>
+      `, (fd) => {
+        state.clients.push({
+          id: Date.now(),
+          name: fd.get('name'),
+          phone: fd.get('phone'),
+          telegram: fd.get('telegram'),
+          deposit: Number(fd.get('deposit')),
+          note: fd.get('note')
+        });
+        saveData();
+        render();
+        showToast('Клієнта додано');
+      });
+    }
+
+    function openAddRentalModal() {
+      const freeScooters = state.scooters.filter(s => s.status === 'free');
+      if (freeScooters.length === 0) return showToast('Немає вільних скутерів для видачі');
+
+      openModal('Оформити оренду', `
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Скутер</label>
+          <select name="scooterId" class="${inputClass}">
+            ${freeScooters.map(s => `<option value="${s.id}">${s.code} — ${s.model} (${s.rateWeek} ₴/тиж)</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Клієнт</label>
+          <select name="clientId" class="${inputClass}">
+            ${state.clients.map(c => `<option value="${c.id}">${c.name} (${c.phone})</option>`).join('')}
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Дата наступної оплати</label><input name="nextPaymentDate" type="date" required value="${addDays(today, 7)}" class="${inputClass}"></div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Сума оплати (₴)</label><input name="amount" type="number" required value="1900" class="${inputClass}"></div>
+        </div>
+      `, (fd) => {
+        const scooterId = Number(fd.get('scooterId'));
+        state.rentals.unshift({
+          id: Date.now(),
+          scooterId,
+          clientId: Number(fd.get('clientId')),
+          startDate: formatDate(new Date()),
+          nextPaymentDate: fd.get('nextPaymentDate'),
+          amount: Number(fd.get('amount')),
+          status: 'active'
+        });
+        const s = state.scooters.find(x => x.id === scooterId);
+        if (s) s.status = 'rented';
+        saveData();
+        render();
+        showToast('Оренду оформлено');
+      });
+    }
+
+    function openAddParkModal() {
+      openModal('Підключити новий парк', `
+        <div><label class="block text-xs font-medium text-slate-600 mb-1">Назва парку</label><input name="name" required placeholder="Dnipro Electro" class="${inputClass}"></div>
+        <div><label class="block text-xs font-medium text-slate-600 mb-1">Email власника</label><input name="owner" type="email" required placeholder="owner@park.ua" class="${inputClass}"></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Ліміт скутерів</label><input name="limit" type="number" required value="20" class="${inputClass}"></div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Підписка до</label><input name="subUntil" type="date" required value="${addDays(today, 30)}" class="${inputClass}"></div>
+        </div>
+      `, (fd) => {
+        state.parks.push({
+          id: Date.now(),
+          name: fd.get('name'),
+          owner: fd.get('owner'),
+          limit: Number(fd.get('limit')),
+          scootersCount: 0,
+          subUntil: fd.get('subUntil'),
+          active: true
+        });
+        saveData();
+        render();
+        showToast('Новий парк додано');
+      });
+    }
+
+    // Init
+    switchRole('park');
+  </script>
+</body>
+</html>
