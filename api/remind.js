@@ -35,7 +35,7 @@ module.exports = async (req, res) => {
     const client = rental.clients;
     const scooterCode = rental.scooters?.code || '—';
 
-    // Надсилаємо нагадування клієнту
+    // 1. Надсилаємо нагадування клієнту
     const tgRes = await fetch(`https://api.telegram.org/bot${process.env.TG_BOT_TOKEN}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -48,7 +48,25 @@ module.exports = async (req, res) => {
     const tgData = await tgRes.json();
     if (!tgData.ok) return res.status(500).json({ ok: false, error: 'Помилка Telegram API' });
 
-    // Фіксуємо, що нагадування сьогодні вже надіслано
+    // 2. Надсилаємо картку контролю тобі (адміну) зі статусом "Не оплачено"
+    if (process.env.TG_CHAT_ID) {
+      await fetch(`https://api.telegram.org/bot${process.env.TG_BOT_TOKEN}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: process.env.TG_CHAT_ID,
+          text: `📢 <b>Нагадування надіслано</b>\n\n👤 Клієнт: ${client.name}\n🛴 Скутер: ${scooterCode}\n💰 Сума: <b>${rental.amount} ₴</b> (до ${rental.next_payment_date})\n\nСтатус: 🔴 <b>Не оплачено</b>`,
+          parse_mode: 'HTML',
+          reply_markup: {
+            inline_keyboard: [[
+              { text: '✅ Підтвердити оплату (+7 дн)', callback_data: `confirm_${rental.id}` }
+            ]]
+          }
+        })
+      });
+    }
+
+    // 3. Фіксуємо, що нагадування сьогодні вже надіслано
     await fetch(`${SUPABASE_URL}/rest/v1/rentals?id=eq.${rental.id}`, {
       method: 'PATCH',
       headers: sbHeaders,
