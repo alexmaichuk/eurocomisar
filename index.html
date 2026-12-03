@@ -450,7 +450,7 @@
                       <p class="text-xs text-slate-500 mt-1">${scooter.code} (${scooter.model}) • До сплати: <b>${r.amount} ₴</b> • Дата: ${r.next_payment_date}</p>
                     </div>
                     <div class="flex items-center gap-2">
-                      <button onclick="sendTgReminder('${client.telegram || ''}')" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 flex items-center gap-1.5">
+                      <button onclick="sendTgReminder('${r.id}')" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 flex items-center gap-1.5">
                         <i data-lucide="send" class="w-3.5 h-3.5"></i> Нагадати в TG
                       </button>
                       <button onclick="extendPayment('${r.id}', '${r.next_payment_date}')" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 hover:bg-slate-800 text-white">
@@ -509,7 +509,7 @@
                     </td>
                     <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
                       ${r.status === 'active' ? `
-                        <button onclick="sendTgReminder('${client.telegram || ''}')" title="Нагадати в Telegram" class="p-1.5 text-slate-500 hover:text-slate-900 rounded-md hover:bg-slate-100">
+                        <button onclick="sendTgReminder('${r.id}')" title="Нагадати в Telegram" class="p-1.5 text-slate-500 hover:text-slate-900 rounded-md hover:bg-slate-100">
                           <i data-lucide="send" class="w-4 h-4"></i>
                         </button>
                         <button onclick="extendPayment('${r.id}', '${r.next_payment_date}')" title="Оплачено (+7 днів)" class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-md">
@@ -599,8 +599,11 @@
                   <td class="py-3.5 px-4 text-slate-600 font-mono text-xs">${c.telegram || '—'}</td>
                   <td class="py-3.5 px-4 font-medium text-slate-900">${c.deposit} ₴</td>
                   <td class="py-3.5 px-4 text-slate-500 text-xs">${c.note || '—'}</td>
-                  <td class="py-3.5 px-4 text-right">
-                    <button onclick="deleteRow('clients', '${c.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50">
+                  <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
+                    <button onclick="copyBotLink('${c.id}')" title="Скопіювати посилання для підключення бота" class="p-1.5 ${c.tg_chat_id ? 'text-emerald-600 hover:bg-emerald-50' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'} rounded-md">
+                      <i data-lucide="bot" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="deleteRow('clients', '${c.id}')" title="Видалити" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50">
                       <i data-lucide="trash-2" class="w-4 h-4"></i>
                     </button>
                   </td>
@@ -651,10 +654,30 @@
       `;
     }
 
-    // --- Database Actions ---
-    function sendTgReminder(username) {
-      if (!username) return showToast('У клієнта не вказаний Telegram');
-      showToast(`Нагадування для ${username} (бот підключиться на Етапі 4)`);
+    // --- Database & Bot Actions ---
+    async function sendTgReminder(rentalId) {
+      showToast('Надсилаємо нагадування...');
+      try {
+        const res = await fetch('https://rentcrm-lemon.vercel.app/api/remind', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rentalId })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          showToast(`Нагадування надіслано клієнту ${data.clientName}!`);
+        } else {
+          showToast(data.error || 'Не вдалося надіслати');
+        }
+      } catch (e) {
+        showToast('Помилка з’єднання з сервером');
+      }
+    }
+
+    function copyBotLink(clientId) {
+      const link = `https://t.me/rentcrm_notify_bot?start=${clientId}`;
+      navigator.clipboard.writeText(link);
+      showToast('Посилання для клієнта скопійовано!');
     }
 
     async function extendPayment(rentalId, currentDate) {
