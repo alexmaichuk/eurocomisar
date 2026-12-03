@@ -55,7 +55,8 @@ module.exports = async (req, res) => {
             body: JSON.stringify({
               next_payment_date: newDate,
               reminder_sent_date: null,
-              screenshot_received_date: null
+              screenshot_received_date: null,
+              admin_msg_id: null
             })
           });
 
@@ -147,10 +148,21 @@ module.exports = async (req, res) => {
         return res.status(200).json({ ok: true });
       }
 
-      // Фіксуємо отримання скріншоту на сьогодні (щоб не йшло повторне нагадування о 17:00)
+      // Видаляємо попереднє текстове повідомлення "Не оплачено", щоб не було дублів
+      if (rental.admin_msg_id && process.env.TG_CHAT_ID) {
+        await tgFetch('deleteMessage', {
+          chat_id: process.env.TG_CHAT_ID,
+          message_id: rental.admin_msg_id
+        });
+      }
+
+      // Фіксуємо отримання скріншоту та очищаємо admin_msg_id
       await sbFetch(`rentals?id=eq.${rental.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ screenshot_received_date: getKyivDate() })
+        body: JSON.stringify({
+          screenshot_received_date: getKyivDate(),
+          admin_msg_id: null
+        })
       });
 
       const caption = `💸 <b>Скріншот оплати!</b>\n👤 Клієнт: ${client.name} (${client.phone})\n🛴 Скутер: ${rental.scooters?.code || '—'} (${rental.scooters?.model || ''})\n💰 Сума: <b>${rental.amount} ₴</b>\n📅 Дата оплати: ${rental.next_payment_date}`;
