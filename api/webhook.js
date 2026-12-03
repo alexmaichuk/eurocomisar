@@ -148,6 +148,16 @@ module.exports = async (req, res) => {
         return res.status(200).json({ ok: true });
       }
 
+      // БЛОКУВАННЯ: якщо нагадування ще не надсилалося (оренда вже оплачена)
+      if (!rental.reminder_sent_date) {
+        await tgFetch('sendMessage', {
+          chat_id: chatId,
+          text: `✅ Ваша оренда вже оплачена! Наступна дата оплати: <b>${rental.next_payment_date}</b>.\n\nНадсилати скріншот потрібно лише після отримання нагадування про наступну оплату.`,
+          parse_mode: 'HTML'
+        });
+        return res.status(200).json({ ok: true });
+      }
+
       // Видаляємо попереднє текстове повідомлення "Не оплачено", щоб не було дублів
       if (rental.admin_msg_id && process.env.TG_CHAT_ID) {
         await tgFetch('deleteMessage', {
