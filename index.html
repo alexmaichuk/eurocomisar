@@ -7,6 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Inter', sans-serif; }
@@ -84,6 +85,9 @@
           <button onclick="setTab('dashboard')" data-tab="dashboard" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
             <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Дашборд
           </button>
+          <button onclick="setTab('finance')" data-tab="finance" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+            <i data-lucide="wallet" class="w-4 h-4"></i> Фінанси
+          </button>
           <button onclick="setTab('rentals')" data-tab="rentals" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
             <i data-lucide="calendar-clock" class="w-4 h-4"></i> Оренди
           </button>
@@ -152,14 +156,14 @@
 
   <!-- Modal Container -->
   <div id="modal" class="fixed inset-0 modal-backdrop hidden items-center justify-center p-4 z-40">
-    <div class="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
-      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
         <h3 id="modal-title" class="font-semibold text-slate-900">Додати запис</h3>
         <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
-      <form id="modal-form" class="p-6 space-y-4"></form>
+      <form id="modal-form" class="p-6 space-y-4 overflow-y-auto"></form>
     </div>
   </div>
 
@@ -169,27 +173,88 @@
     const SUPABASE_KEY = 'sb_publishable_EUdTikEBHQ_fKmAQIroq-w_Czrk_1U0';
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+    // --- Categories ---
+    const INCOME_CATEGORIES = [
+      'Оренда',
+      'Майстерня (ремонт)',
+      'Продаж запчастин',
+      'Штраф / Компенсація',
+      'Інший дохід'
+    ];
+    const EXPENSE_CATEGORIES = [
+      'Запчастини',
+      'Ремонт / ТО',
+      'Оренда приміщення',
+      'Зарплата майстра',
+      'Реклама',
+      'Інша витрата'
+    ];
+
     // --- App State ---
     let currentUser = null;
     let currentProfile = null;
     let currentPark = null;
-    let viewMode = 'park'; // 'park' | 'superadmin'
+    let viewMode = 'park';
     let currentTab = 'dashboard';
+    let financeChartInstance = null;
 
     let state = {
       scooters: [],
       clients: [],
       rentals: [],
+      transactions: [],
       parks: []
     };
 
     const today = new Date();
-    const formatDate = (d) => d.toISOString().split('T')[0];
+    const formatDate = (d) => {
+      const yr = d.getFullYear();
+      const mo = String(d.getMonth() + 1).padStart(2, '0');
+      const da = String(d.getDate()).padStart(2, '0');
+      return `${yr}-${mo}-${da}`;
+    };
     const addDays = (d, days) => {
       const res = new Date(d);
       res.setDate(res.getDate() + days);
       return formatDate(res);
     };
+
+    // --- Period & Filter State ---
+    let dashPeriod = 'month'; // '7d' | 'month' | 'prev_month' | 'all' | 'custom'
+    let dashFrom = formatDate(new Date(today.getFullYear(), today.getMonth(), 1));
+    let dashTo = formatDate(today);
+
+    let finFilters = {
+      period: 'month',
+      from: formatDate(new Date(today.getFullYear(), today.getMonth(), 1)),
+      to: formatDate(today),
+      type: 'all',
+      category: 'all',
+      scooterId: 'all'
+    };
+
+    function getDateRange(period, customFrom, customTo) {
+      const now = new Date();
+      if (period === '7d') {
+        return { from: addDays(now, -6), to: formatDate(now) };
+      }
+      if (period === 'month') {
+        return { from: formatDate(new Date(now.getFullYear(), now.getMonth(), 1)), to: formatDate(now) };
+      }
+      if (period === 'prev_month') {
+        const first = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        const last = new Date(now.getFullYear(), now.getMonth(), 0);
+        return { from: formatDate(first), to: formatDate(last) };
+      }
+      if (period === 'all') {
+        return { from: '2020-01-01', to: '2099-12-31' };
+      }
+      return { from: customFrom || '2020-01-01', to: customTo || '2099-12-31' };
+    }
+
+    function filterTransactionsByRange(txs, from, to) {
+      return txs.filter(t => t.date >= from && t.date <= to);
+    }
 
     function showScreen(screenId) {
       ['loading-screen', 'login-screen', 'blocked-screen', 'app-screen'].forEach(id => {
@@ -286,15 +351,17 @@
       if (!currentProfile) return;
 
       const parkId = currentProfile.park_id;
-      const [scootersRes, clientsRes, rentalsRes] = await Promise.all([
+      const [scootersRes, clientsRes, rentalsRes, txRes] = await Promise.all([
         db.from('scooters').select('*').eq('park_id', parkId).order('created_at', { ascending: false }),
         db.from('clients').select('*').eq('park_id', parkId).order('created_at', { ascending: false }),
-        db.from('rentals').select('*').eq('park_id', parkId).order('created_at', { ascending: false })
+        db.from('rentals').select('*').eq('park_id', parkId).order('created_at', { ascending: false }),
+        db.from('transactions').select('*').order('date', { ascending: false }).order('created_at', { ascending: false })
       ]);
 
       state.scooters = scootersRes.data || [];
       state.clients = clientsRes.data || [];
       state.rentals = rentalsRes.data || [];
+      state.transactions = txRes.data || [];
 
       if (currentProfile.role === 'superadmin') {
         const { data: parks } = await db.from('parks').select('*').order('created_at', { ascending: false });
@@ -371,7 +438,16 @@
 
       if (currentTab === 'dashboard') {
         titleEl.textContent = 'Дашборд';
+        actionBtn.classList.remove('hidden');
+        actionText.textContent = 'Додати операцію';
+        actionBtn.onclick = () => openAddTransactionModal();
         renderDashboard(container);
+      } else if (currentTab === 'finance') {
+        titleEl.textContent = 'Фінанси та Майстерня';
+        actionBtn.classList.remove('hidden');
+        actionText.textContent = 'Додати операцію';
+        actionBtn.onclick = () => openAddTransactionModal();
+        renderFinance(container);
       } else if (currentTab === 'rentals') {
         titleEl.textContent = 'Активні оренди';
         actionBtn.classList.remove('hidden');
@@ -401,32 +477,96 @@
       lucide.createIcons();
     }
 
+    // --- Dashboard with Period Selector & Chart ---
+    function setDashPeriod(period) {
+      dashPeriod = period;
+      if (period !== 'custom') {
+        const range = getDateRange(period);
+        dashFrom = range.from;
+        dashTo = range.to;
+      }
+      render();
+    }
+
+    function updateDashCustomDates() {
+      dashPeriod = 'custom';
+      dashFrom = document.getElementById('dash-from').value;
+      dashTo = document.getElementById('dash-to').value;
+      render();
+    }
+
     function renderDashboard(container) {
       const activeRentals = state.rentals.filter(r => r.status === 'active');
       const freeScooters = state.scooters.filter(s => s.status === 'free').length;
       const urgentRentals = activeRentals.filter(r => getRentalStatusInfo(r).urgent);
-      const totalDeposits = state.clients.reduce((sum, c) => sum + Number(c.deposit || 0), 0);
+
+      const range = getDateRange(dashPeriod, dashFrom, dashTo);
+      const periodTxs = filterTransactionsByRange(state.transactions, range.from, range.to);
+
+      const totalIncome = periodTxs.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount || 0), 0);
+      const workshopIncome = periodTxs.filter(t => t.type === 'income' && (t.category === 'Майстерня (ремонт)' || t.category === 'Продаж запчастин')).reduce((s, t) => s + Number(t.amount || 0), 0);
+      const rentalIncome = totalIncome - workshopIncome;
+      const totalExpense = periodTxs.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount || 0), 0);
+      const netProfit = totalIncome - totalExpense;
+
+      const periodBtn = (key, label) => `
+        <button onclick="setDashPeriod('${key}')" class="px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${dashPeriod === key ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}">
+          ${label}
+        </button>
+      `;
 
       container.innerHTML = `
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          <div class="bg-white p-5 rounded-xl border border-slate-200">
-            <p class="text-xs font-medium text-slate-500 uppercase">В оренді зараз</p>
-            <p class="text-2xl font-bold text-slate-900 mt-1">${activeRentals.length} <span class="text-sm font-normal text-slate-400">/ ${state.scooters.length}</span></p>
+        <!-- Period Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${periodBtn('7d', '7 днів')}
+            ${periodBtn('month', 'Цей місяць')}
+            ${periodBtn('prev_month', 'Минулий місяць')}
+            ${periodBtn('all', 'Весь час')}
           </div>
-          <div class="bg-white p-5 rounded-xl border border-slate-200">
-            <p class="text-xs font-medium text-slate-500 uppercase">Вільні скутери</p>
-            <p class="text-2xl font-bold text-emerald-600 mt-1">${freeScooters}</p>
-          </div>
-          <div class="bg-white p-5 rounded-xl border border-slate-200">
-            <p class="text-xs font-medium text-slate-500 uppercase">Очікують оплати / Борг</p>
-            <p class="text-2xl font-bold ${urgentRentals.length > 0 ? 'text-rose-600' : 'text-slate-900'} mt-1">${urgentRentals.length}</p>
-          </div>
-          <div class="bg-white p-5 rounded-xl border border-slate-200">
-            <p class="text-xs font-medium text-slate-500 uppercase">Сума застав (Депозити)</p>
-            <p class="text-2xl font-bold text-slate-900 mt-1">${totalDeposits.toLocaleString()} ₴</p>
+          <div class="flex items-center gap-2 text-xs">
+            <input id="dash-from" type="date" value="${dashFrom}" onchange="updateDashCustomDates()" class="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-700">
+            <span class="text-slate-400">—</span>
+            <input id="dash-to" type="date" value="${dashTo}" onchange="updateDashCustomDates()" class="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-700">
           </div>
         </div>
 
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div class="bg-white p-5 rounded-xl border border-slate-200">
+            <p class="text-xs font-medium text-slate-500 uppercase">Чистий прибуток</p>
+            <p class="text-2xl font-bold ${netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'} mt-1">${netProfit >= 0 ? '+' : ''}${netProfit.toLocaleString()} ₴</p>
+            <p class="text-xs text-slate-400 mt-1">Дохід мінус витрати</p>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200">
+            <p class="text-xs font-medium text-slate-500 uppercase">Доходи за період</p>
+            <p class="text-2xl font-bold text-slate-900 mt-1">${totalIncome.toLocaleString()} ₴</p>
+            <p class="text-xs text-slate-500 mt-1">Оренда: <b>${rentalIncome.toLocaleString()} ₴</b> • Майстерня: <b>${workshopIncome.toLocaleString()} ₴</b></p>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200">
+            <p class="text-xs font-medium text-slate-500 uppercase">Витрати за період</p>
+            <p class="text-2xl font-bold text-rose-600 mt-1">-${totalExpense.toLocaleString()} ₴</p>
+            <p class="text-xs text-slate-400 mt-1">Ремонти, запчастини, інше</p>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200">
+            <p class="text-xs font-medium text-slate-500 uppercase">Автопарк зараз</p>
+            <p class="text-2xl font-bold text-slate-900 mt-1">${activeRentals.length} <span class="text-sm font-normal text-slate-400">/ ${state.scooters.length} в оренді</span></p>
+            <p class="text-xs text-emerald-600 mt-1">Вільних: ${freeScooters} • Боржників: <span class="${urgentRentals.length > 0 ? 'text-rose-600 font-semibold' : ''}">${urgentRentals.length}</span></p>
+          </div>
+        </div>
+
+        <!-- Chart -->
+        <div class="bg-white p-6 rounded-xl border border-slate-200 mb-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="font-semibold text-slate-900 text-sm">Динаміка фінансів (Оренда / Майстерня / Витрати)</h2>
+            <button onclick="setTab('finance')" class="text-xs font-medium text-slate-500 hover:text-slate-900">Детальний звіт →</button>
+          </div>
+          <div class="h-64 w-full">
+            <canvas id="financeChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Urgent Rentals -->
         <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
             <h2 class="font-semibold text-slate-900 text-sm">Потребують уваги (Найближчі та прострочені оплати)</h2>
@@ -461,6 +601,191 @@
                 `;
               }).join('')}
             </div>
+          `}
+        </div>
+      `;
+
+      renderFinanceChart(periodTxs);
+    }
+
+    function renderFinanceChart(txs) {
+      const ctx = document.getElementById('financeChart');
+      if (!ctx) return;
+      if (financeChartInstance) financeChartInstance.destroy();
+
+      // Group by date
+      const map = {};
+      txs.forEach(t => {
+        if (!map[t.date]) map[t.date] = { rental: 0, workshop: 0, expense: 0 };
+        const amt = Number(t.amount || 0);
+        if (t.type === 'expense') {
+          map[t.date].expense += amt;
+        } else if (t.category === 'Майстерня (ремонт)' || t.category === 'Продаж запчастин') {
+          map[t.date].workshop += amt;
+        } else {
+          map[t.date].rental += amt;
+        }
+      });
+
+      const dates = Object.keys(map).sort();
+      const labels = dates.length ? dates.map(d => d.slice(5)) : ['Немає даних'];
+      const rentalData = dates.length ? dates.map(d => map[d].rental) : [0];
+      const workshopData = dates.length ? dates.map(d => map[d].workshop) : [0];
+      const expenseData = dates.length ? dates.map(d => map[d].expense) : [0];
+
+      financeChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Оренда (₴)', data: rentalData, backgroundColor: '#10b981', borderRadius: 4 },
+            { label: 'Майстерня (₴)', data: workshopData, backgroundColor: '#3b82f6', borderRadius: 4 },
+            { label: 'Витрати (₴)', data: expenseData, backgroundColor: '#f43f5e', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, grid: { color: '#f1f5f9' } }
+          }
+        }
+      });
+    }
+
+    // --- Finance Tab ---
+    function updateFinFilter(key, val) {
+      finFilters[key] = val;
+      if (key === 'period' && val !== 'custom') {
+        const range = getDateRange(val);
+        finFilters.from = range.from;
+        finFilters.to = range.to;
+      }
+      render();
+    }
+
+    function renderFinance(container) {
+      const range = getDateRange(finFilters.period, finFilters.from, finFilters.to);
+      let filtered = filterTransactionsByRange(state.transactions, range.from, range.to);
+
+      if (finFilters.type !== 'all') filtered = filtered.filter(t => t.type === finFilters.type);
+      if (finFilters.category !== 'all') filtered = filtered.filter(t => t.category === finFilters.category);
+      if (finFilters.scooterId !== 'all') filtered = filtered.filter(t => t.scooter_id === finFilters.scooterId);
+
+      const rentalInc = filtered.filter(t => t.type === 'income' && t.category === 'Оренда').reduce((s, t) => s + Number(t.amount || 0), 0);
+      const workshopInc = filtered.filter(t => t.type === 'income' && (t.category === 'Майстерня (ремонт)' || t.category === 'Продаж запчастин')).reduce((s, t) => s + Number(t.amount || 0), 0);
+      const totalInc = filtered.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount || 0), 0);
+      const totalExp = filtered.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount || 0), 0);
+      const net = totalInc - totalExp;
+
+      const allCats = [...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES];
+
+      container.innerHTML = `
+        <!-- Summary Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div class="bg-white p-5 rounded-xl border border-slate-200">
+            <p class="text-xs font-medium text-slate-500 uppercase">Оренда (Дохід)</p>
+            <p class="text-2xl font-bold text-emerald-600 mt-1">+${rentalInc.toLocaleString()} ₴</p>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200">
+            <p class="text-xs font-medium text-slate-500 uppercase">Майстерня (Заробіток)</p>
+            <p class="text-2xl font-bold text-blue-600 mt-1">+${workshopInc.toLocaleString()} ₴</p>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200">
+            <p class="text-xs font-medium text-slate-500 uppercase">Витрати</p>
+            <p class="text-2xl font-bold text-rose-600 mt-1">-${totalExp.toLocaleString()} ₴</p>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200">
+            <p class="text-xs font-medium text-slate-500 uppercase">Чистий підсумок</p>
+            <p class="text-2xl font-bold ${net >= 0 ? 'text-slate-900' : 'text-rose-600'} mt-1">${net >= 0 ? '+' : ''}${net.toLocaleString()} ₴</p>
+          </div>
+        </div>
+
+        <!-- Filters Bar -->
+        <div class="bg-white p-4 rounded-xl border border-slate-200 mb-6 flex flex-wrap items-center gap-3">
+          <select onchange="updateFinFilter('period', this.value)" class="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-slate-50">
+            <option value="month" ${finFilters.period === 'month' ? 'selected' : ''}>Цей місяць</option>
+            <option value="prev_month" ${finFilters.period === 'prev_month' ? 'selected' : ''}>Минулий місяць</option>
+            <option value="7d" ${finFilters.period === '7d' ? 'selected' : ''}>Останні 7 днів</option>
+            <option value="all" ${finFilters.period === 'all' ? 'selected' : ''}>Весь час</option>
+            <option value="custom" ${finFilters.period === 'custom' ? 'selected' : ''}>Свій період</option>
+          </select>
+
+          <div class="flex items-center gap-1.5 text-xs">
+            <input type="date" value="${finFilters.from}" onchange="finFilters.period='custom'; updateFinFilter('from', this.value)" class="px-2.5 py-1.5 border border-slate-200 rounded-lg">
+            <span class="text-slate-400">—</span>
+            <input type="date" value="${finFilters.to}" onchange="finFilters.period='custom'; updateFinFilter('to', this.value)" class="px-2.5 py-1.5 border border-slate-200 rounded-lg">
+          </div>
+
+          <select onchange="updateFinFilter('type', this.value)" class="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-white">
+            <option value="all" ${finFilters.type === 'all' ? 'selected' : ''}>Всі типи</option>
+            <option value="income" ${finFilters.type === 'income' ? 'selected' : ''}>Тільки доходи</option>
+            <option value="expense" ${finFilters.type === 'expense' ? 'selected' : ''}>Тільки витрати</option>
+          </select>
+
+          <select onchange="updateFinFilter('category', this.value)" class="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-white">
+            <option value="all" ${finFilters.category === 'all' ? 'selected' : ''}>Всі категорії</option>
+            ${allCats.map(c => `<option value="${c}" ${finFilters.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+          </select>
+
+          <select onchange="updateFinFilter('scooterId', this.value)" class="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-white">
+            <option value="all" ${finFilters.scooterId === 'all' ? 'selected' : ''}>Всі скутери</option>
+            ${state.scooters.map(s => `<option value="${s.id}" ${finFilters.scooterId === s.id ? 'selected' : ''}>${s.code} — ${s.model}</option>`).join('')}
+          </select>
+        </div>
+
+        <!-- Transactions Table -->
+        <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+          ${filtered.length === 0 ? `
+            <div class="p-10 text-center text-sm text-slate-500">За обраними фільтрами операцій немає.</div>
+          ` : `
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 bg-slate-50/50 text-xs font-medium text-slate-500 uppercase">
+                  <th class="py-3.5 px-4">Дата</th>
+                  <th class="py-3.5 px-4">Категорія</th>
+                  <th class="py-3.5 px-4">Опис (Куди / Що)</th>
+                  <th class="py-3.5 px-4">Скутер / Клієнт</th>
+                  <th class="py-3.5 px-4 text-right">Сума</th>
+                  <th class="py-3.5 px-4 text-right">Дії</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-sm">
+                ${filtered.map(t => {
+                  const scooter = state.scooters.find(s => s.id === t.scooter_id);
+                  const client = state.clients.find(c => c.id === t.client_id);
+                  const isInc = t.type === 'income';
+                  const badgeClass = isInc
+                    ? (t.category === 'Майстерня (ремонт)' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200')
+                    : 'bg-rose-50 text-rose-700 border-rose-200';
+                  return `
+                    <tr class="hover:bg-slate-50/50">
+                      <td class="py-3.5 px-4 text-xs text-slate-500 whitespace-nowrap">${t.date}</td>
+                      <td class="py-3.5 px-4">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-medium border ${badgeClass}">${t.category}</span>
+                      </td>
+                      <td class="py-3.5 px-4 text-slate-700 text-xs max-w-xs">${t.comment || '—'}</td>
+                      <td class="py-3.5 px-4 text-xs text-slate-600">
+                        ${scooter ? `<div class="font-medium text-slate-800">${scooter.code} (${scooter.model})</div>` : ''}
+                        ${client ? `<div class="text-slate-500">${client.name}</div>` : (!scooter ? '—' : '')}
+                      </td>
+                      <td class="py-3.5 px-4 text-right font-semibold whitespace-nowrap ${isInc ? 'text-emerald-600' : 'text-rose-600'}">
+                        ${isInc ? '+' : '-'}${Number(t.amount).toLocaleString()} ₴
+                      </td>
+                      <td class="py-3.5 px-4 text-right">
+                        <button onclick="deleteRow('transactions', '${t.id}')" title="Видалити" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50">
+                          <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
           `}
         </div>
       `;
@@ -681,10 +1006,31 @@
     }
 
     async function extendPayment(rentalId, currentDate) {
+      const rental = state.rentals.find(r => r.id === rentalId);
       const nextDate = addDays(new Date(currentDate), 7);
-      const { error } = await db.from('rentals').update({ next_payment_date: nextDate }).eq('id', rentalId);
+      const { error } = await db.from('rentals').update({
+        next_payment_date: nextDate,
+        reminder_sent_date: null,
+        screenshot_received_date: null
+      }).eq('id', rentalId);
       if (error) return showToast('Помилка оновлення');
-      showToast('Оплату зафіксовано (+7 днів)');
+
+      // Автоматично записуємо дохід у фінанси
+      if (rental) {
+        const scooter = state.scooters.find(s => s.id === rental.scooter_id);
+        await db.from('transactions').insert({
+          date: formatDate(new Date()),
+          type: 'income',
+          category: 'Оренда',
+          amount: Number(rental.amount) || 0,
+          client_id: rental.client_id,
+          scooter_id: rental.scooter_id,
+          rental_id: rental.id,
+          comment: `Оплата оренди (${scooter?.code || 'скутер'}) — підтверджено в CRM`
+        });
+      }
+
+      showToast('Оплату зафіксовано (+7 днів) і записано у фінанси');
       await loadAllData();
     }
 
@@ -743,6 +1089,76 @@
     }
 
     const inputClass = "w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-slate-400";
+
+    function updateTxCategories(type) {
+      const sel = document.getElementById('tx-category-select');
+      if (!sel) return;
+      const list = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+      sel.innerHTML = list.map(c => `<option value="${c}">${c}</option>`).join('');
+    }
+
+    function openAddTransactionModal() {
+      openModal('Нова фінансова операція', `
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Тип операції</label>
+            <select name="type" onchange="updateTxCategories(this.value)" class="${inputClass}">
+              <option value="income">🟢 Дохід (+)</option>
+              <option value="expense">🔴 Витрата (-)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Дата</label>
+            <input name="date" type="date" required value="${formatDate(new Date())}" class="${inputClass}">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Категорія</label>
+            <select id="tx-category-select" name="category" class="${inputClass}">
+              ${INCOME_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Сума (₴)</label>
+            <input name="amount" type="number" required min="1" placeholder="1500" class="${inputClass}">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Опис (куди / за що)</label>
+          <input name="comment" placeholder="Напр.: Заміна підшипника CR-17 або ремонт гальм" class="${inputClass}">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Скутер (необов'язково)</label>
+            <select name="scooter_id" class="${inputClass}">
+              <option value="">— Без прив'язки —</option>
+              ${state.scooters.map(s => `<option value="${s.id}">${s.code} — ${s.model}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Клієнт (необов'язково)</label>
+            <select name="client_id" class="${inputClass}">
+              <option value="">— Без прив'язки —</option>
+              ${state.clients.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+      `, async (fd) => {
+        const { error } = await db.from('transactions').insert({
+          date: fd.get('date'),
+          type: fd.get('type'),
+          category: fd.get('category'),
+          amount: Number(fd.get('amount')),
+          comment: fd.get('comment') || null,
+          scooter_id: fd.get('scooter_id') || null,
+          client_id: fd.get('client_id') || null
+        });
+        if (error) return showToast('Помилка збереження операції');
+        showToast('Операцію додано у фінанси');
+        await loadAllData();
+      });
+    }
 
     function openAddScooterModal() {
       openModal('Додати скутер', `
