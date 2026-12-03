@@ -1,0 +1,118 @@
+name: Telegram Payment Reminders
+
+on:
+  schedule:
+    # 13:00 за Києвом (11:00 UTC взимку)
+    - cron: '0 11 * * *'
+    # 17:00 за Києвом (15:00 UTC взимку — через 4 години)
+    - cron: '0 15 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Режим тесту (13:00 або 17:00)'
+        required: false
+        default: '13:00'
+        type: choice
+        options:
+          - '13:00'
+          - '17:00'
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send payment reminders
+        env:
+          SUPABASE_URL: 'https://edzryurrokvreosddqbz.supabase.co'
+          SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          TG_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          INPUT_MODE: ${{ github.event.inputs.mode }}
+        run: |
+          node -e '
+          async function tgSend(chatId, text) {
+            await fetch(`https://api.telegram.org/bot${process.env.TG_TOKEN}/sendMessage`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML" })
+            });
+          }
+
+          async function run() {
+            const res = await fetch(`${process.env.SUPABASE_URL}/rest/v1/rentals?status=eq.active&select=id,next_payment_date,amount,reminder_sent_date,screenshot_received_date,clients(id,name,phone,tg_chat_id),scooters(code,model)`, {
+              headers: {
+                "apikey": process.env.SUPABASE_KEY,
+                "Authorization": `Bearer ${process.env.SUPABASE_KEY}`
+              }
+            });
+            const rentals = await res.json();
+            if (!Array.isArray(rentals)) {
+              console.error("Supabase error:", rentals);
+              process.exit(1);
+            }
+
+            const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Kyiv" });
+            const kyivHour = Number(new Date().toLocaleString("en-US", { timeZone: "Europe/Kyiv", hour: "numeric", hour12: false }));
+            const isSecondReminder = process.env.INPUT_MODE === "17:00" || (!process.env.INPUT_MODE && kyivHour >= 16);
+
+            if (!isSecondReminder) {
+              // --- ОСНОВНЕ НАГАДУВАННЯ (13:00) ---
+              const due = rentals.filter(r =>
+                r.next_payment_date <= todayStr &&
+                r.screenshot_received_date !== todayStr &&
+                r.reminder_sent_date !== todayStr
+              );
+
+              for (const r of due) {
+                const client = r.clients;
+                const scooterCode = r.scooters?.code || "—";
+
+                if (client?.tg_chat_id) {
+                  await tgSend(client.tg_chat_id,
+                    `👋 Привіт, ${client.name}!\n\nНагадуємо, що сьогодні (${r.next_payment_date}) день оплати оренди скутера <b>${scooterCode}</b>.\n💰 Сума до сплати: <b>${r.amount} ₴</b>\n\nПісля оплати просто надішліть сюди скріншот квитанції.`
+                  );
+
+                  await fetch(`${process.env.SUPABASE_URL}/rest/v1/rentals?id=eq.${r.id}`, {
+                    method: "PATCH",
+                    headers: {
+                      "apikey": process.env.SUPABASE_KEY,
+                      "Authorization": `Bearer ${process.env.SUPABASE_KEY}`,
+                      "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ reminder_sent_date: todayStr })
+                  });
+
+                  await tgSend(process.env.TG_CHAT_ID,
+                    `📤 <b>Оплата сьогодні — нагадування надіслано</b>\n👤 ${client.name}\n🛴 ${scooterCode}\n💰 <b>${r.amount} ₴</b> (до ${r.next_payment_date})\nОчікуємо скріншот від клієнта.`
+                  );
+                } else {
+                  await tgSend(process.env.TG_CHAT_ID,
+                    `⚠️ <b>Оплата сьогодні, але клієнт не підключений до бота!</b>\n👤 ${client?.name || "Невідомий"} (${client?.phone || ""})\n🛴 ${scooterCode}\n💰 <b>${r.amount} ₴</b>`
+                  );
+                }
+              }
+            } else {
+              // --- ПОВТОРНЕ НАГАДУВАННЯ ЧЕРЕЗ 4 ГОДИНИ (17:00) ---
+              const pending = rentals.filter(r =>
+                r.reminder_sent_date === todayStr &&
+                r.screenshot_received_date !== todayStr
+              );
+
+              for (const r of pending) {
+                const client = r.clients;
+                const scooterCode = r.scooters?.code || "—";
+
+                if (client?.tg_chat_id) {
+                  await tgSend(client.tg_chat_id,
+                    `⏰ Коротке нагадування: ми ще не отримали скріншот оплати (<b>${r.amount} ₴</b>) за скутер <b>${scooterCode}</b>. Будь ласка, надішліть його сюди після переказу.`
+                  );
+                  await tgSend(process.env.TG_CHAT_ID,
+                    `⏰ <b>Повторне нагадування (17:00)</b>\n👤 ${client.name} ще не підтвердив оплату (<b>${r.amount} ₴</b>). Повторне повідомлення надіслано.`
+                  );
+                }
+              }
+            }
+            console.log("Готово!");
+          }
+          run();
+          '
