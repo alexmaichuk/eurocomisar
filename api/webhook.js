@@ -59,13 +59,27 @@ module.exports = async (req, res) => {
             })
           });
 
-          // Оновлюємо повідомлення у адміна
-          await tgFetch('editMessageCaption', {
-            chat_id: cb.message.chat.id,
-            message_id: cb.message.message_id,
-            caption: `${cb.message.caption}\n\n✅ <b>ПІДТВЕРДЖЕНО!</b> Наступна оплата: ${newDate}`,
-            parse_mode: 'HTML'
-          });
+          // Оновлюємо повідомлення у адміна (фото або текст)
+          if (cb.message.photo || cb.message.document) {
+            await tgFetch('editMessageCaption', {
+              chat_id: cb.message.chat.id,
+              message_id: cb.message.message_id,
+              caption: `${cb.message.caption}\n\n✅ <b>ПІДТВЕРДЖЕНО!</b> Наступна оплата: ${newDate}`,
+              parse_mode: 'HTML'
+            });
+          } else {
+            const oldText = cb.message.text || '';
+            const updatedText = oldText.includes('🔴 Не оплачено')
+              ? oldText.replace('🔴 Не оплачено', `✅ <b>Оплачено!</b>\n📅 Наступна оплата: <b>${newDate}</b>`)
+              : `${oldText}\n\n✅ <b>ПІДТВЕРДЖЕНО!</b> Наступна оплата: ${newDate}`;
+
+            await tgFetch('editMessageText', {
+              chat_id: cb.message.chat.id,
+              message_id: cb.message.message_id,
+              text: updatedText,
+              parse_mode: 'HTML'
+            });
+          }
 
           // Повідомляємо клієнта
           if (rental.clients?.tg_chat_id) {
