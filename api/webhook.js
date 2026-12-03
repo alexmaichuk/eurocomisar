@@ -50,6 +50,8 @@ module.exports = async (req, res) => {
 
         if (rental) {
           const newDate = addDays(rental.next_payment_date, 7);
+
+          // Продовжуємо оренду
           await sbFetch(`rentals?id=eq.${rentalId}`, {
             method: 'PATCH',
             body: JSON.stringify({
@@ -60,19 +62,34 @@ module.exports = async (req, res) => {
             })
           });
 
+          // Записуємо дохід у фінансову таблицю transactions
+          await sbFetch('transactions', {
+            method: 'POST',
+            body: JSON.stringify({
+              date: getKyivDate(),
+              type: 'income',
+              category: 'Оренда',
+              amount: Number(rental.amount) || 0,
+              client_id: rental.client_id,
+              scooter_id: rental.scooter_id,
+              rental_id: rental.id,
+              comment: `Оплата оренди (${rental.scooters?.code || 'скутер'}) через Telegram`
+            })
+          });
+
           // Оновлюємо повідомлення у адміна (фото або текст)
           if (cb.message.photo || cb.message.document) {
             await tgFetch('editMessageCaption', {
               chat_id: cb.message.chat.id,
               message_id: cb.message.message_id,
-              caption: `${cb.message.caption}\n\n✅ <b>ПІДТВЕРДЖЕНО!</b> Наступна оплата: ${newDate}`,
+              caption: `${cb.message.caption}\n\n✅ <b>ПІДТВЕРДЖЕНО!</b> Наступна оплата: ${newDate}\n💰 Записано у фінанси: +${rental.amount} ₴`,
               parse_mode: 'HTML'
             });
           } else {
             const oldText = cb.message.text || '';
             const updatedText = oldText.includes('🔴 Не оплачено')
-              ? oldText.replace('🔴 Не оплачено', `✅ <b>Оплачено!</b>\n📅 Наступна оплата: <b>${newDate}</b>`)
-              : `${oldText}\n\n✅ <b>ПІДТВЕРДЖЕНО!</b> Наступна оплата: ${newDate}`;
+              ? oldText.replace('🔴 Не оплачено', `✅ <b>Оплачено!</b>\n📅 Наступна оплата: <b>${newDate}</b>\n💰 Записано у фінанси: +${rental.amount} ₴`)
+              : `${oldText}\n\n✅ <b>ПІДТВЕРДЖЕНО!</b> Наступна оплата: ${newDate}\n💰 Записано у фінанси: +${rental.amount} ₴`;
 
             await tgFetch('editMessageText', {
               chat_id: cb.message.chat.id,
@@ -91,7 +108,7 @@ module.exports = async (req, res) => {
             });
           }
         }
-        await tgFetch('answerCallbackQuery', { callback_query_id: cb.id, text: 'Оплату підтверджено!' });
+        await tgFetch('answerCallbackQuery', { callback_query_id: cb.id, text: 'Оплату підтверджено і записано в CRM!' });
       }
       return res.status(200).json({ ok: true });
     }
