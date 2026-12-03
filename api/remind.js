@@ -48,9 +48,10 @@ module.exports = async (req, res) => {
     const tgData = await tgRes.json();
     if (!tgData.ok) return res.status(500).json({ ok: false, error: 'Помилка Telegram API' });
 
-    // 2. Надсилаємо картку контролю тобі (адміну) зі статусом "Не оплачено"
+    // 2. Надсилаємо картку адміну і запам'ятовуємо її message_id
+    let adminMsgId = null;
     if (process.env.TG_CHAT_ID) {
-      await fetch(`https://api.telegram.org/bot${process.env.TG_BOT_TOKEN}/sendMessage`, {
+      const adminRes = await fetch(`https://api.telegram.org/bot${process.env.TG_BOT_TOKEN}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -64,13 +65,18 @@ module.exports = async (req, res) => {
           }
         })
       });
+      const adminData = await adminRes.json();
+      adminMsgId = adminData?.result?.message_id || null;
     }
 
-    // 3. Фіксуємо, що нагадування сьогодні вже надіслано
+    // 3. Зберігаємо дату нагадування та ID повідомлення адміна
     await fetch(`${SUPABASE_URL}/rest/v1/rentals?id=eq.${rental.id}`, {
       method: 'PATCH',
       headers: sbHeaders,
-      body: JSON.stringify({ reminder_sent_date: getKyivDate() })
+      body: JSON.stringify({
+        reminder_sent_date: getKyivDate(),
+        admin_msg_id: adminMsgId
+      })
     });
 
     return res.status(200).json({ ok: true, clientName: client.name });
