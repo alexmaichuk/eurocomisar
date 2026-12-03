@@ -1,510 +1,521 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Єврокомісар Львів — Олександр Майчук | Оформлення ДТП по європротоколу</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RentCRM — Управління орендою електроскутерів</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    :root {
-      --bg: #0f1115;
-      --surface: #171a21;
-      --card: #1e232d;
-      --text: #f3f4f6;
-      --muted: #9ca3af;
-      --accent: #f97316;
-      --accent-hover: #ea580c;
-      --border: rgba(255, 255, 255, 0.08);
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.6;
-    }
-
-    a { color: inherit; text-decoration: none; }
-
-    .container {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 0 20px;
-    }
-
-    /* Header */
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 50;
-      background: rgba(15, 17, 21, 0.92);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .nav-wrap {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      height: 68px;
-      gap: 16px;
-    }
-
-    .logo {
-      font-weight: 800;
-      font-size: 19px;
-      letter-spacing: -0.02em;
-    }
-
-    .logo span { color: var(--accent); }
-
-    .nav-links {
-      display: flex;
-      gap: 22px;
-      font-size: 14px;
-      color: var(--muted);
-    }
-
-    .nav-links a:hover { color: var(--text); }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 12px 20px;
-      border-radius: 10px;
-      font-weight: 600;
-      font-size: 14px;
-      cursor: pointer;
-      border: none;
-      transition: 0.2s;
-    }
-
-    .btn-primary {
-      background: var(--accent);
-      color: #fff;
-    }
-
-    .btn-primary:hover { background: var(--accent-hover); }
-
-    .btn-outline {
-      background: transparent;
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-
-    .btn-outline:hover { background: var(--card); }
-
-    /* Hero */
-    .hero {
-      padding: 72px 0 56px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .badge {
-      display: inline-block;
-      padding: 6px 12px;
-      border-radius: 999px;
-      background: rgba(249, 115, 22, 0.14);
-      color: #fb923c;
-      font-size: 13px;
-      font-weight: 600;
-      margin-bottom: 18px;
-    }
-
-    .hero h1 {
-      font-size: clamp(30px, 5vw, 50px);
-      line-height: 1.15;
-      font-weight: 800;
-      max-width: 820px;
-      margin-bottom: 18px;
-    }
-
-    .hero p {
-      color: var(--muted);
-      font-size: 17px;
-      max-width: 660px;
-      margin-bottom: 28px;
-    }
-
-    .hero-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 36px;
-    }
-
-    #callStatusHint {
-      width: 100%;
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-
-    .hero-stats {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 16px;
-    }
-
-    .stat {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-    }
-
-    .stat strong {
-      display: block;
-      font-size: 20px;
-      color: var(--accent);
-      margin-bottom: 4px;
-    }
-
-    .stat span { color: var(--muted); font-size: 13px; }
-
-    /* Sections */
-    section {
-      padding: 64px 0;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .section-title {
-      font-size: 30px;
-      font-weight: 700;
-      margin-bottom: 10px;
-    }
-
-    .section-sub {
-      color: var(--muted);
-      margin-bottom: 32px;
-      max-width: 660px;
-    }
-
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 20px;
-    }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 20px;
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 24px;
-    }
-
-    .step-num {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
-      background: rgba(249, 115, 22, 0.16);
-      color: var(--accent);
-      font-weight: 700;
-      display: grid;
-      place-items: center;
-      margin-bottom: 14px;
-    }
-
-    .card h3 {
-      font-size: 18px;
-      margin-bottom: 8px;
-    }
-
-    .card p {
-      color: var(--muted);
-      font-size: 14px;
-    }
-
-    .checklist {
-      list-style: none;
-      margin-top: 12px;
-      display: grid;
-      gap: 8px;
-      color: var(--muted);
-      font-size: 14px;
-    }
-
-    .checklist li::before {
-      content: "✓ ";
-      color: var(--accent);
-      font-weight: 700;
-    }
-
-    .expert-box {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .expert-role {
-      color: var(--accent);
-      font-weight: 600;
-      font-size: 14px;
-    }
-
-    /* Footer */
-    footer {
-      padding: 40px 0;
-      color: var(--muted);
-      font-size: 14px;
-    }
-
-    .footer-wrap {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 16px;
-    }
-
-    @media (max-width: 768px) {
-      .nav-links { display: none; }
-    }
+    body { font-family: 'Inter', sans-serif; }
+    .modal-backdrop { background-color: rgba(15, 23, 42, 0.45); backdrop-filter: blur(2px); }
   </style>
 </head>
-<body>
-  <header>
-    <div class="container nav-wrap">
-      <a href="#" class="logo">Євро<span>комісар</span> Львів</a>
-      <nav class="nav-links">
-        <a href="#how">Як працює</a>
-        <a href="#europrotocol">Європротокол</a>
-        <a href="#about">Про мене</a>
-        <a href="#reviews">Відгуки</a>
-        <a href="#contacts">Контакти</a>
-      </nav>
-      <a href="tel:+380000000000" data-phone-link class="btn btn-primary">Викликати комісара</a>
-    </div>
-  </header>
+<body class="bg-slate-50 text-slate-800 antialiased">
 
-  <main>
-    <!-- Головний екран -->
-    <section class="hero">
-      <div class="container">
-        <div class="badge">Львів та область • Швидкий виїзд</div>
-        <h1>Швидке оформлення ДТП по європротоколу у Львові</h1>
-        <p>
-          Допоможу грамотно зафіксувати обставини ДТП, зробити фотофіксацію, скласти схему та оформити європротокол без зайвої тяганини й втрати часу на місці події.
-        </p>
-        <div class="hero-actions">
-          <a id="callNowBtn" href="tel:+380000000000" data-phone-link class="btn btn-primary">
-            Зателефонувати зараз
-          </a>
-          <a href="#contacts" class="btn btn-outline">Написати / Уточнити деталі</a>
-          <div id="callStatusHint"></div>
-        </div>
-        <div class="hero-stats">
-          <div class="stat">
-            <strong>Львів</strong>
-            <span>Оперативний виїзд по місту та передмістю</span>
-          </div>
-          <div class="stat">
-            <strong>Повний пакет</strong>
-            <span>Схема ДТП, фото та заповнений бланк</span>
-          </div>
-          <div class="stat">
-            <strong>Без зайвого стресу</strong>
-            <span>Зрозумілі пояснення кожного кроку на місці</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Як працює -->
-    <section id="how">
-      <div class="container">
-        <h2 class="section-title">Як працює єврокомісар при ДТП</h2>
-        <p class="section-sub">Чіткий порядок дій від першого дзвінка до готових документів для страхової.</p>
-        <div class="grid-3">
-          <div class="card">
-            <div class="step-num">1</div>
-            <h3>Дзвінок та виїзд</h3>
-            <p>Зв’язуєтесь за телефоном, називаєте локацію у Львові — оперативно виїжджаю на місце події.</p>
-          </div>
-          <div class="card">
-            <div class="step-num">2</div>
-            <h3>Фіксація обставин</h3>
-            <p>Проводжу огляд пошкоджень, фіксую положення транспортних засобів та ключові деталі місця ДТП.</p>
-          </div>
-          <div class="card">
-            <div class="step-num">3</div>
-            <h3>Оформлення та документи</h3>
-            <p>Складаю схему ДТП, правильно заповнюю європротокол і пояснюю подальші кроки для звернення до страхової.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Європротокол та послуги -->
-    <section id="europrotocol">
-      <div class="container">
-        <h2 class="section-title">Оформлення ДТП по європротоколу</h2>
-        <p class="section-sub">Коли учасники узгоджують обставини події, європротокол дозволяє швидко звільнити проїжджу частину та підготувати документи для виплати.</p>
-        <div class="grid-2">
-          <div class="card">
-            <h3>Що входить в оформлення</h3>
-            <ul class="checklist">
-              <li>Огляд пошкоджень та фіксація обставин на місці</li>
-              <li>Складання зрозумілої та коректної схеми ДТП</li>
-              <li>Заповнення європротоколу без помилок і виправлень</li>
-              <li>Підказки щодо подальшої подачі документів у страхову</li>
-            </ul>
-          </div>
-          <div class="card">
-            <h3>Вартість та умови</h3>
-            <p>
-              Вартість оформлення залежить від складності випадку та локації (у межах Львова чи з виїздом за місто).
-            </p>
-            <p style="margin-top:12px;">
-              Актуальну ціну можна одразу уточнити телефоном або в повідомленні перед виїздом — без прихованих доплат.
-            </p>
-            <div style="margin-top:20px;">
-              <a href="tel:+380000000000" data-phone-link class="btn btn-primary">Дізнатися вартість</a>
+  <div class="min-h-screen flex flex-col md:flex-row">
+    
+    <!-- Sidebar -->
+    <aside class="w-full md:w-64 bg-white border-b md:border-b-0 md:border-r border-slate-200 flex flex-col justify-between shrink-0">
+      <div>
+        <div class="h-16 flex items-center justify-between px-6 border-b border-slate-100">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-sm">
+              RC
             </div>
+            <span class="font-semibold text-slate-900 tracking-tight">RentCRM</span>
           </div>
+          <span id="role-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Парк</span>
+        </div>
+
+        <!-- Navigation -->
+        <nav id="nav-park" class="p-3 space-y-1">
+          <button onclick="setTab('dashboard')" data-tab="dashboard" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Дашборд
+          </button>
+          <button onclick="setTab('rentals')" data-tab="rentals" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+            <i data-lucide="calendar-clock" class="w-4 h-4"></i> Оренди
+          </button>
+          <button onclick="setTab('scooters')" data-tab="scooters" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+            <i data-lucide="bike" class="w-4 h-4"></i> Скутери
+          </button>
+          <button onclick="setTab('clients')" data-tab="clients" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+            <i data-lucide="users" class="w-4 h-4"></i> Клієнти
+          </button>
+        </nav>
+
+        <nav id="nav-superadmin" class="p-3 space-y-1 hidden">
+          <button onclick="setTab('parks')" data-tab="parks" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+            <i data-lucide="building-2" class="w-4 h-4"></i> Парки (SaaS)
+          </button>
+        </nav>
+      </div>
+
+      <!-- Role Switcher (For Demo / Stage 1) -->
+      <div class="p-4 border-t border-slate-100 bg-slate-50/50">
+        <p class="text-[11px] font-medium text-slate-400 uppercase tracking-wider mb-2">Режим перегляду</p>
+        <div class="grid grid-cols-2 gap-1 bg-slate-200/70 p-1 rounded-lg">
+          <button id="btn-role-park" onclick="switchRole('park')" class="text-xs font-medium py-1.5 rounded-md transition-all">
+            Кабінет парку
+          </button>
+          <button id="btn-role-admin" onclick="switchRole('superadmin')" class="text-xs font-medium py-1.5 rounded-md transition-all">
+            Супер-адмін
+          </button>
         </div>
       </div>
-    </section>
+    </aside>
 
-    <!-- Про фахівця -->
-    <section id="about">
-      <div class="container">
-        <h2 class="section-title">Хто оформлює</h2>
-        <p class="section-sub">Прямий контакт без посередників та кол-центрів.</p>
-        <div class="card expert-box">
-          <div class="expert-role">Аварійний комісар • м. Львів</div>
-          <h3>Олександр Майчук</h3>
-          <p>
-            Працюю у Львові (зокрема в Шевченківському районі) та сусідніх напрямках. Головне завдання на місці ДТП — швидко розібратися в ситуації, коректно зафіксувати деталі й допомогти водіям спокійно пройти оформлення.
-          </p>
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col min-w-0">
+      <!-- Top Header -->
+      <header class="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between sticky top-0 z-10">
+        <h1 id="page-title" class="text-lg font-semibold text-slate-900">Дашборд</h1>
+        <div class="flex items-center gap-3">
+          <button id="header-action-btn" class="hidden bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors flex items-center gap-2">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span id="header-action-text">Додати</span>
+          </button>
         </div>
-      </div>
-    </section>
+      </header>
 
-    <!-- Відгуки -->
-    <section id="reviews">
-      <div class="container">
-        <h2 class="section-title">Відгуки клієнтів</h2>
-        <p class="section-sub">Приклади звернень водіїв після оформлення ДТП.</p>
-        <div class="grid-3">
-          <div class="card">
-            <h3>Ірина, Львів</h3>
-            <p>«Швидко приїхав, усе спокійно пояснив, зробив фото й правильно оформив документи. Дуже допомогло, коли розгубилась після удару».</p>
-          </div>
-          <div class="card">
-            <h3>Олег, просп. Чорновола</h3>
-            <p>«Оформили все чітко й без зайвої метушні, не довелося довго чекати й затримувати рух. Отримав зрозумілий порядок дій для страхової».</p>
-          </div>
-          <div class="card">
-            <h3>Дмитро, Шевченківський р-н</h3>
-            <p>«Адекватна ціна, уважний підхід до деталей схеми та всіх полів у протоколі. Рекомендую, якщо потрібна швидка допомога на місці».</p>
-          </div>
-        </div>
-      </div>
-    </section>
+      <!-- Dynamic View Container -->
+      <div id="content" class="p-6 max-w-7xl w-full mx-auto"></div>
+    </main>
+  </div>
 
-    <!-- Контакти -->
-    <section id="contacts">
-      <div class="container">
-        <h2 class="section-title">Контакти у Львові</h2>
-        <p class="section-sub">Підстав свої актуальні номери й посилання перед публікацією.</p>
-        <div class="grid-3">
-          <div class="card">
-            <h3>Телефон</h3>
-            <p><a href="tel:+380000000000" data-phone-link data-phone-text>+38 (000) 000-00-00</a></p>
-            <p style="margin-top:6px; font-size:12px;">Замініть на ваш робочий номер у CONFIG</p>
-          </div>
-          <div class="card">
-            <h3>Локація</h3>
-            <p>м. Львів, Шевченківський район</p>
-            <p style="margin-top:6px; font-size:12px;">Можливий виїзд по місту та області</p>
-          </div>
-          <div class="card">
-            <h3>Пошта та месенджери</h3>
-            <p><a href="mailto:your-email@example.com" data-email-link>your-email@example.com</a></p>
-            <p style="margin-top:6px; font-size:12px;">Додайте свій Telegram або Viber за потреби</p>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white text-sm px-4 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center gap-2">
+    <i data-lucide="info" class="w-4 h-4 text-slate-300"></i>
+    <span id="toast-msg">Повідомлення</span>
+  </div>
 
-  <footer>
-    <div class="container footer-wrap">
-      <div>© 2026 Олександр Майчук • Єврокомісар Львів</div>
-      <div>Оформлення ДТП по європротоколу у Львові</div>
+  <!-- Modal Container -->
+  <div id="modal" class="fixed inset-0 modal-backdrop hidden items-center justify-center p-4 z-40">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="modal-title" class="font-semibold text-slate-900">Додати запис</h3>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="modal-form" class="p-6 space-y-4"></form>
     </div>
-  </footer>
+  </div>
 
   <script>
-    const CONFIG = {
-      phoneDisplay: '+38 (000) 000-00-00',
-      phoneHref: '+380000000000',
-      email: 'your-email@example.com',
-      workStartHour: 8,
-      workEndHour: 22
+    // --- Initial Demo Data ---
+    const today = new Date();
+    const formatDate = (d) => d.toISOString().split('T')[0];
+    const addDays = (d, days) => {
+      const res = new Date(d);
+      res.setDate(res.getDate() + days);
+      return formatDate(res);
     };
 
-    function applyContacts() {
-      document.querySelectorAll('[data-phone-link]').forEach(el => {
-        el.href = `tel:${CONFIG.phoneHref}`;
-        el.dataset.phone = CONFIG.phoneDisplay;
-      });
-      document.querySelectorAll('[data-phone-text]').forEach(el => {
-        el.textContent = CONFIG.phoneDisplay;
-      });
-      document.querySelectorAll('[data-email-link]').forEach(el => {
-        el.href = `mailto:${CONFIG.email}`;
-        el.textContent = CONFIG.email;
-      });
+    const DEFAULT_DATA = {
+      scooters: [
+        { id: 1, model: 'Yadea G5 Pro', code: 'SC-001', battery: 'BAT-104', status: 'rented', rateDay: 350, rateWeek: 1900 },
+        { id: 2, model: 'NIU NQi Sport', code: 'SC-002', battery: 'BAT-109', status: 'rented', rateDay: 350, rateWeek: 1900 },
+        { id: 3, model: 'Yadea G5 Pro', code: 'SC-003', battery: 'BAT-112', status: 'free', rateDay: 350, rateWeek: 1900 },
+        { id: 4, model: 'Segway E110S', code: 'SC-004', battery: 'BAT-115', status: 'repair', rateDay: 300, rateWeek: 1700 }
+      ],
+      clients: [
+        { id: 1, name: 'Олександр Коваленко', phone: '+380 67 123 45 67', telegram: '@alex_glovo', deposit: 2000, note: "Кур'єр Glovo" },
+        { id: 2, name: 'Максим Ткаченко', phone: '+380 93 987 65 43', telegram: '@max_bolt', deposit: 2000, note: "Кур'єр Bolt Food" },
+        { id: 3, name: 'Ірина Мельник', phone: '+380 50 555 11 22', telegram: '@iryna_m', deposit: 1500, note: 'Турист (подобово)' }
+      ],
+      rentals: [
+        { id: 1, scooterId: 1, clientId: 1, startDate: addDays(today, -8), nextPaymentDate: addDays(today, -1), amount: 1900, status: 'active' },
+        { id: 2, scooterId: 2, clientId: 2, startDate: addDays(today, -6), nextPaymentDate: addDays(today, 1), amount: 1900, status: 'active' }
+      ],
+      parks: [
+        { id: 1, name: 'MotoLviv Rent (Мій парк)', owner: 'alex@rentcrm.ua', limit: 50, scootersCount: 4, subUntil: addDays(today, 180), active: true },
+        { id: 2, name: 'Kyiv EcoRide', owner: 'info@ecoride.kyiv.ua', limit: 30, scootersCount: 24, subUntil: addDays(today, 25), active: true },
+        { id: 3, name: 'Odesa Scooter Hub', owner: 'hub@odesa.ua', limit: 20, scootersCount: 12, subUntil: addDays(today, -2), active: false }
+      ]
+    };
+
+    // --- State Management ---
+    let state = JSON.parse(localStorage.getItem('rentCRM_data_v1')) || DEFAULT_DATA;
+    let currentRole = 'park'; // 'park' | 'superadmin'
+    let currentTab = 'dashboard';
+
+    function saveData() {
+      localStorage.setItem('rentCRM_data_v1', JSON.stringify(state));
     }
 
-    function updateCallButton() {
-      const btn = document.getElementById('callNowBtn');
-      const hint = document.getElementById('callStatusHint');
-      if (!btn) return;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
+    }
 
-      const hour = new Date().getHours();
-      const isDaytime = hour >= CONFIG.workStartHour && hour < CONFIG.workEndHour;
+    // --- Helpers ---
+    function getRentalStatusInfo(rental) {
+      if (rental.status === 'completed') {
+        return { label: 'Завершена', classes: 'bg-slate-100 text-slate-600' };
+      }
+      const todayStr = formatDate(new Date());
+      const diffTime = new Date(rental.nextPaymentDate) - new Date(todayStr);
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
-      if (isDaytime) {
-        btn.textContent = `📞 Зателефонувати зараз (${CONFIG.phoneDisplay})`;
-        btn.style.background = '#f97316';
-        if (hint) hint.textContent = 'На зв’язку — швидка відповідь по телефону';
+      if (diffDays < 0) return { label: `Прострочено (${Math.abs(diffDays)} дн.)`, classes: 'bg-rose-50 text-rose-700 border border-rose-200', urgent: true };
+      if (diffDays <= 1) return { label: diffDays === 0 ? 'Оплата сьогодні' : 'Оплата завтра', classes: 'bg-amber-50 text-amber-700 border border-amber-200', urgent: true };
+      return { label: 'Активна', classes: 'bg-emerald-50 text-emerald-700 border border-emerald-200', urgent: false };
+    }
+
+    function getScooterStatusBadge(status) {
+      const map = {
+        free: '<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">Вільний</span>',
+        rented: '<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">В оренді</span>',
+        repair: '<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">На ремонті</span>'
+      };
+      return map[status] || status;
+    }
+
+    // --- Navigation & Role Switching ---
+    function switchRole(role) {
+      currentRole = role;
+      document.getElementById('nav-park').classList.toggle('hidden', role !== 'park');
+      document.getElementById('nav-superadmin').classList.toggle('hidden', role !== 'superadmin');
+      document.getElementById('role-badge').textContent = role === 'park' ? 'Парк' : 'SaaS Admin';
+
+      const btnPark = document.getElementById('btn-role-park');
+      const btnAdmin = document.getElementById('btn-role-admin');
+      
+      if (role === 'park') {
+        btnPark.className = 'text-xs font-medium py-1.5 rounded-md bg-white text-slate-900 shadow-sm';
+        btnAdmin.className = 'text-xs font-medium py-1.5 rounded-md text-slate-500 hover:text-slate-700';
+        setTab('dashboard');
       } else {
-        btn.textContent = `🌙 Терміновий виклик (${CONFIG.phoneDisplay})`;
-        btn.style.background = '#ea580c';
-        if (hint) hint.textContent = 'Нічний / черговий режим — телефонуйте, якщо потрібна допомога зараз';
+        btnAdmin.className = 'text-xs font-medium py-1.5 rounded-md bg-white text-slate-900 shadow-sm';
+        btnPark.className = 'text-xs font-medium py-1.5 rounded-md text-slate-500 hover:text-slate-700';
+        setTab('parks');
       }
     }
 
-    document.addEventListener('click', (e) => {
-      const btn = e.target.closest('#callNowBtn');
-      if (!btn) return;
+    function setTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tab;
+        btn.className = `nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+          isActive ? 'bg-slate-100 text-slate-900' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+        }`;
+      });
+      render();
+    }
 
-      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-      if (!isMobile && navigator.clipboard) {
-        navigator.clipboard.writeText(CONFIG.phoneDisplay).catch(() => {});
-        const hint = document.getElementById('callStatusHint');
-        if (hint) {
-          hint.textContent = `Номер ${CONFIG.phoneDisplay} скопійовано — можна набрати вручну або через застосунок`;
-        }
+    // --- Views Rendering ---
+    function render() {
+      const container = document.getElementById('content');
+      const titleEl = document.getElementById('page-title');
+      const actionBtn = document.getElementById('header-action-btn');
+      const actionText = document.getElementById('header-action-text');
+
+      actionBtn.classList.add('hidden');
+      actionBtn.onclick = null;
+
+      if (currentTab === 'dashboard') {
+        titleEl.textContent = 'Дашборд';
+        renderDashboard(container);
+      } else if (currentTab === 'rentals') {
+        titleEl.textContent = 'Активні оренди';
+        actionBtn.classList.remove('hidden');
+        actionText.textContent = 'Нова оренда';
+        actionBtn.onclick = openAddRentalModal;
+        renderRentals(container);
+      } else if (currentTab === 'scooters') {
+        titleEl.textContent = 'Автопарк (Скутери)';
+        actionBtn.classList.remove('hidden');
+        actionText.textContent = 'Додати скутер';
+        actionBtn.onclick = openAddScooterModal;
+        renderScooters(container);
+      } else if (currentTab === 'clients') {
+        titleEl.textContent = 'Клієнти';
+        actionBtn.classList.remove('hidden');
+        actionText.textContent = 'Додати клієнта';
+        actionBtn.onclick = openAddClientModal;
+        renderClients(container);
+      } else if (currentTab === 'parks') {
+        titleEl.textContent = 'Управління парками (Супер-адмін)';
+        actionBtn.classList.remove('hidden');
+        actionText.textContent = 'Підключити парк';
+        actionBtn.onclick = openAddParkModal;
+        renderParks(container);
       }
-    });
 
-    applyContacts();
-    updateCallButton();
-    setInterval(updateCallButton, 60000);
-  </script>
-</body>
-</html>
+      lucide.createIcons();
+    }
+
+    function renderDashboard(container) {
+      const activeRentals = state.rentals.filter(r => r.status === 'active');
+      const freeScooters = state.scooters.filter(s => s.status === 'free').length;
+      const urgentRentals = activeRentals.filter(r => getRentalStatusInfo(r).urgent);
+      const totalDeposits = state.clients.reduce((sum, c) => sum + Number(c.deposit || 0), 0);
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div class="bg-white p-5 rounded-xl border border-slate-200">
+            <p class="text-xs font-medium text-slate-500 uppercase">В оренді зараз</p>
+            <p class="text-2xl font-bold text-slate-900 mt-1">${activeRentals.length} <span class="text-sm font-normal text-slate-400">/ ${state.scooters.length}</span></p>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200">
+            <p class="text-xs font-medium text-slate-500 uppercase">Вільні скутери</p>
+            <p class="text-2xl font-bold text-emerald-600 mt-1">${freeScooters}</p>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200">
+            <p class="text-xs font-medium text-slate-500 uppercase">Очікують оплати / Борг</p>
+            <p class="text-2xl font-bold ${urgentRentals.length > 0 ? 'text-rose-600' : 'text-slate-900'} mt-1">${urgentRentals.length}</p>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200">
+            <p class="text-xs font-medium text-slate-500 uppercase">Сума застав (Депозити)</p>
+            <p class="text-2xl font-bold text-slate-900 mt-1">${totalDeposits.toLocaleString()} ₴</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+            <h2 class="font-semibold text-slate-900 text-sm">Потребують уваги (Найближчі та прострочені оплати)</h2>
+            <button onclick="setTab('rentals')" class="text-xs font-medium text-slate-500 hover:text-slate-900">Всі оренди →</button>
+          </div>
+          ${urgentRentals.length === 0 ? `
+            <div class="p-8 text-center text-sm text-slate-500">Усі оплати в нормі. Прострочень немає.</div>
+          ` : `
+            <div class="divide-y divide-slate-100">
+              ${urgentRentals.map(r => {
+                const client = state.clients.find(c => c.id == r.clientId) || { name: 'Невідомий', telegram: '' };
+                const scooter = state.scooters.find(s => s.id == r.scooterId) || { code: '—', model: '' };
+                const statusInfo = getRentalStatusInfo(r);
+                return `
+                  <div class="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="font-medium text-slate-900 text-sm">${client.name}</span>
+                        <span class="px-2 py-0.5 rounded-full text-xs font-medium ${statusInfo.classes}">${statusInfo.label}</span>
+                      </div>
+                      <p class="text-xs text-slate-500 mt-1">${scooter.code} (${scooter.model}) • До сплати: <b>${r.amount} ₴</b> • Дата: ${r.nextPaymentDate}</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <button onclick="sendTgReminder('${client.telegram}')" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 flex items-center gap-1.5">
+                        <i data-lucide="send" class="w-3.5 h-3.5"></i> Нагадати в TG
+                      </button>
+                      <button onclick="extendPayment(${r.id})" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 hover:bg-slate-800 text-white">
+                        Оплачено (+7 дн)
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderRentals(container) {
+      container.innerHTML = `
+        <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50/50 text-xs font-medium text-slate-500 uppercase">
+                <th class="py-3.5 px-4">Клієнт</th>
+                <th class="py-3.5 px-4">Скутер</th>
+                <th class="py-3.5 px-4">Видача / Наст. оплата</th>
+                <th class="py-3.5 px-4">Сума</th>
+                <th class="py-3.5 px-4">Статус</th>
+                <th class="py-3.5 px-4 text-right">Дії</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-sm">
+              ${state.rentals.map(r => {
+                const client = state.clients.find(c => c.id == r.clientId) || { name: '—', telegram: '' };
+                const scooter = state.scooters.find(s => s.id == r.scooterId) || { code: '—', model: '' };
+                const statusInfo = getRentalStatusInfo(r);
+                return `
+                  <tr class="hover:bg-slate-50/50">
+                    <td class="py-3.5 px-4">
+                      <div class="font-medium text-slate-900">${client.name}</div>
+                      <div class="text-xs text-slate-500">${client.telegram || client.phone || ''}</div>
+                    </td>
+                    <td class="py-3.5 px-4">
+                      <div class="font-medium text-slate-800">${scooter.code}</div>
+                      <div class="text-xs text-slate-500">${scooter.model}</div>
+                    </td>
+                    <td class="py-3.5 px-4 text-xs text-slate-600">
+                      <div>З: ${r.startDate}</div>
+                      <div class="font-medium text-slate-900 mt-0.5">До: ${r.nextPaymentDate}</div>
+                    </td>
+                    <td class="py-3.5 px-4 font-medium text-slate-900">${r.amount} ₴</td>
+                    <td class="py-3.5 px-4">
+                      <span class="px-2.5 py-1 rounded-full text-xs font-medium ${statusInfo.classes}">${statusInfo.label}</span>
+                    </td>
+                    <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
+                      ${r.status === 'active' ? `
+                        <button onclick="sendTgReminder('${client.telegram}')" title="Нагадати в Telegram" class="p-1.5 text-slate-500 hover:text-slate-900 rounded-md hover:bg-slate-100">
+                          <i data-lucide="send" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="extendPayment(${r.id})" title="Оплачено (+7 днів)" class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-md">
+                          <i data-lucide="check-circle" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="completeRental(${r.id})" title="Завершити оренду" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-md">
+                          <i data-lucide="log-out" class="w-4 h-4"></i>
+                        </button>
+                      ` : '<span class="text-xs text-slate-400">Закрито</span>'}
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderScooters(container) {
+      container.innerHTML = `
+        <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50/50 text-xs font-medium text-slate-500 uppercase">
+                <th class="py-3.5 px-4">Номер / VIN</th>
+                <th class="py-3.5 px-4">Модель</th>
+                <th class="py-3.5 px-4">Акумулятор</th>
+                <th class="py-3.5 px-4">Тариф (Доба / Тиж.)</th>
+                <th class="py-3.5 px-4">Статус</th>
+                <th class="py-3.5 px-4 text-right">Дії</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-sm">
+              ${state.scooters.map(s => `
+                <tr class="hover:bg-slate-50/50">
+                  <td class="py-3.5 px-4 font-medium text-slate-900">${s.code}</td>
+                  <td class="py-3.5 px-4 text-slate-700">${s.model}</td>
+                  <td class="py-3.5 px-4 text-slate-500 text-xs font-mono">${s.battery}</td>
+                  <td class="py-3.5 px-4 text-slate-700">${s.rateDay} ₴ / ${s.rateWeek} ₴</td>
+                  <td class="py-3.5 px-4">${getScooterStatusBadge(s.status)}</td>
+                  <td class="py-3.5 px-4 text-right space-x-1">
+                    ${s.status !== 'rented' ? `
+                      <button onclick="toggleScooterRepair(${s.id})" title="В ремонт / З ремонту" class="p-1.5 text-slate-500 hover:text-amber-600 rounded-md hover:bg-amber-50">
+                        <i data-lucide="wrench" class="w-4 h-4"></i>
+                      </button>
+                      <button onclick="deleteItem('scooters', ${s.id})" title="Видалити" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                      </button>
+                    ` : '<span class="text-xs text-slate-400">В оренді</span>'}
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderClients(container) {
+      container.innerHTML = `
+        <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50/50 text-xs font-medium text-slate-500 uppercase">
+                <th class="py-3.5 px-4">ПІБ</th>
+                <th class="py-3.5 px-4">Телефон</th>
+                <th class="py-3.5 px-4">Telegram</th>
+                <th class="py-3.5 px-4">Застава</th>
+                <th class="py-3.5 px-4">Примітка</th>
+                <th class="py-3.5 px-4 text-right">Дії</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-sm">
+              ${state.clients.map(c => `
+                <tr class="hover:bg-slate-50/50">
+                  <td class="py-3.5 px-4 font-medium text-slate-900">${c.name}</td>
+                  <td class="py-3.5 px-4 text-slate-600">${c.phone}</td>
+                  <td class="py-3.5 px-4 text-slate-600 font-mono text-xs">${c.telegram || '—'}</td>
+                  <td class="py-3.5 px-4 font-medium text-slate-900">${c.deposit} ₴</td>
+                  <td class="py-3.5 px-4 text-slate-500 text-xs">${c.note || '—'}</td>
+                  <td class="py-3.5 px-4 text-right">
+                    <button onclick="deleteItem('clients', ${c.id})" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50">
+                      <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderParks(container) {
+      container.innerHTML = `
+        <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50/50 text-xs font-medium text-slate-500 uppercase">
+                <th class="py-3.5 px-4">Назва парку</th>
+                <th class="py-3.5 px-4">Власник (Email)</th>
+                <th class="py-3.5 px-4">Скутери / Ліміт</th>
+                <th class="py-3.5 px-4">Підписка до</th>
+                <th class="py-3.5 px-4">Статус</th>
+                <th class="py-3.5 px-4 text-right">Доступ</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-sm">
+              ${state.parks.map(p => `
+                <tr class="hover:bg-slate-50/50">
+                  <td class="py-3.5 px-4 font-medium text-slate-900">${p.name}</td>
+                  <td class="py-3.5 px-4 text-slate-600">${p.owner}</td>
+                  <td class="py-3.5 px-4 text-slate-700">${p.scootersCount} /${p.limit}</td>
+                  <td class="py-3.5 px-4 text-slate-600">${p.subUntil}</td>
+                  <td class="py-3.5 px-4">
+                    ${p.active 
+                      ? '<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">Активний</span>' 
+                      : '<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200">Заблоковано</span>'}
+                  </td>
+                  <td class="py-3.5 px-4 text-right">
+                    <button onclick="toggleParkStatus(${p.id})" class="px-3 py-1.5 text-xs font-medium rounded-lg border ${p.active ? 'border-rose-200 text-rose-600 hover:bg-rose-50' : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'}">
+                      ${p.active ? 'Заблокувати' : 'Активувати'}
+                    </button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // --- Actions ---
+    function sendTgReminder(username) {
+      if (!username) return showToast('У клієнта не вказаний Telegram');
+      showToast(`Нагадування для ${username} (бот підключиться на Етапі 4)`);
+    }
+
+    function extendPayment(rentalId) {
+      const r = state.rentals.find(x => x.id === rentalId);
+      if (r) {
+        r.nextPaymentDate = addDays(new Date(r.nextPaymentDate), 7);
+        saveData();
+        render();
+        showToast('Оплату зафіксовано. Наступну дату продовжено на 7 днів.');
+      }
+    }
+
+    function completeRental(rentalId) {
+      const r = state.rentals.find(x => x.id === rentalId);
+      if (r) {
+        r.status = 'completed';
+        const s = state.scooters.find(x => x.id == r.scooterId);
+        if (s) s.status = 'free';
+        saveData();
+        render();
+        showToast('Оренду завершено. Скутер знову вільний.');
+      }
+    }
+
+    function toggleScooterRepair(id) {
+      const s = state.scooters.find(x => x.id === id);
+      if (s) {
+        s.status = s.status === 'repair' ? '
