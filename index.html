@@ -182,7 +182,7 @@
     const SUPABASE_KEY = 'sb_publishable_EUdTikEBHQ_fKmAQIroq-w_Czrk_1U0';
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    // --- Categories ---
+    // --- Categories & Accessories ---
     const INCOME_CATEGORIES = [
       'Оренда',
       'Майстерня (ремонт)',
@@ -197,6 +197,14 @@
       'Зарплата майстра',
       'Реклама',
       'Інша витрата'
+    ];
+    const ACCESSORIES_LIST = [
+      'Тримач для телефона',
+      'Захисний чохол (тент)',
+      'Рукавиці теплі',
+      'Швидкісна зарядка',
+      'Шолом',
+      'Замок / ланцюг'
     ];
 
     // --- App State ---
@@ -245,16 +253,16 @@
       to: formatDate(today),
       type: 'all',
       category: 'all',
-      scooterId: 'all'
+      scooterId: 'all',
+      paymentMethod: 'all'
     };
 
     let clientSearch = '';
     let clientFilter = 'all';
 
-    // Rentals UI State
-    let rentalFilter = 'all'; // 'all' | 'active' | 'waiting' | 'overdue' | 'completed'
+    let rentalFilter = 'all';
     let rentalSearch = '';
-    let rentalView = 'table'; // 'table' | 'calendar'
+    let rentalView = 'table';
     let rentalSort = { field: 'start_date', dir: 'desc' };
     let calMonth = today.getMonth();
     let calYear = today.getFullYear();
@@ -293,6 +301,22 @@
         return `<span class="text-[11px] font-medium text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">Утримано ${withheld.toLocaleString()} з ${dep.toLocaleString()} ₴</span>`;
       }
       return `<span class="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">Повернуто (${dep.toLocaleString()} ₴)</span>`;
+    }
+
+    function getPaymentMethodBadge(method) {
+      if (method === 'card') {
+        return '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">💳 Картка</span>';
+      }
+      return '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">💵 Готівка</span>';
+    }
+
+    function renderAccessoriesBadges(accessories) {
+      if (!Array.isArray(accessories) || accessories.length === 0) return '';
+      return `
+        <div class="flex flex-wrap gap-1 mt-1">
+          ${accessories.map(a => `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-medium border border-slate-200">+ ${esc(a)}</span>`).join('')}
+        </div>
+      `;
     }
 
     function showScreen(screenId) {
@@ -427,7 +451,7 @@
       const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
       if (diffDays < 0) return { key: 'overdue', label: `Прострочено (${Math.abs(diffDays)} дн.)`, classes: 'bg-rose-50 text-rose-700 border border-rose-200', urgent: true };
-      if (diffDays === 0) return { key: 'waiting', label: 'Оплата сьогодні (7-й день)', classes: 'bg-amber-50 text-amber-700 border border-amber-200', urgent: true };
+      if (diffDays === 0) return { key: 'waiting', label: 'Оплата сьогодні', classes: 'bg-amber-50 text-amber-700 border border-amber-200', urgent: true };
       if (diffDays === 1) return { key: 'waiting', label: 'Оплата завтра', classes: 'bg-amber-50 text-amber-700 border border-amber-200', urgent: true };
       return { key: 'active', label: 'Активна', classes: 'bg-emerald-50 text-emerald-700 border border-emerald-200', urgent: false };
     }
@@ -635,8 +659,8 @@
                       <button onclick="sendTgReminder('${r.id}')" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 flex items-center gap-1.5">
                         <i data-lucide="send" class="w-3.5 h-3.5"></i> Нагадати в TG
                       </button>
-                      <button onclick="extendPayment('${r.id}', '${r.next_payment_date}')" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 hover:bg-slate-800 text-white">
-                        Продовжити (+7 дн)
+                      <button onclick="openExtendPaymentModal('${r.id}')" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 hover:bg-slate-800 text-white">
+                        Продовжити
                       </button>
                     </div>
                   </div>
@@ -707,12 +731,17 @@
       if (finFilters.type !== 'all') filtered = filtered.filter(t => t.type === finFilters.type);
       if (finFilters.category !== 'all') filtered = filtered.filter(t => t.category === finFilters.category);
       if (finFilters.scooterId !== 'all') filtered = filtered.filter(t => t.scooter_id === finFilters.scooterId);
+      if (finFilters.paymentMethod !== 'all') filtered = filtered.filter(t => (t.payment_method || 'cash') === finFilters.paymentMethod);
 
       const rentalInc = filtered.filter(t => t.type === 'income' && t.category === 'Оренда').reduce((s, t) => s + Number(t.amount || 0), 0);
       const workshopInc = filtered.filter(t => t.type === 'income' && (t.category === 'Майстерня (ремонт)' || t.category === 'Продаж запчастин')).reduce((s, t) => s + Number(t.amount || 0), 0);
       const totalInc = filtered.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount || 0), 0);
       const totalExp = filtered.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount || 0), 0);
       const net = totalInc - totalExp;
+
+      const cashNet = filtered.filter(t => (t.payment_method || 'cash') === 'cash').reduce((s, t) => s + (t.type === 'income' ? Number(t.amount || 0) : -Number(t.amount || 0)), 0);
+      const cardNet = filtered.filter(t => t.payment_method === 'card').reduce((s, t) => s + (t.type === 'income' ? Number(t.amount || 0) : -Number(t.amount || 0)), 0);
+
       const allCats = [...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES];
 
       container.innerHTML = `
@@ -732,6 +761,7 @@
           <div class="bg-white p-5 rounded-xl border border-slate-200">
             <p class="text-xs font-medium text-slate-500 uppercase">Чистий підсумок</p>
             <p class="text-2xl font-bold ${net >= 0 ? 'text-slate-900' : 'text-rose-600'} mt-1">${net >= 0 ? '+' : ''}${net.toLocaleString()} ₴</p>
+            <p class="text-[11px] text-slate-500 mt-1">💵 ${cashNet.toLocaleString()} ₴ • 💳 ${cardNet.toLocaleString()} ₴</p>
           </div>
         </div>
 
@@ -748,6 +778,11 @@
             <span class="text-slate-400">—</span>
             <input type="date" value="${finFilters.to}" onchange="finFilters.period='custom'; updateFinFilter('to', this.value)" class="px-2.5 py-1.5 border border-slate-200 rounded-lg">
           </div>
+          <select onchange="updateFinFilter('paymentMethod', this.value)" class="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-white">
+            <option value="all" ${finFilters.paymentMethod === 'all' ? 'selected' : ''}>Готівка + Картка</option>
+            <option value="cash" ${finFilters.paymentMethod === 'cash' ? 'selected' : ''}>💵 Тільки готівка</option>
+            <option value="card" ${finFilters.paymentMethod === 'card' ? 'selected' : ''}>💳 Тільки картка</option>
+          </select>
           <select onchange="updateFinFilter('type', this.value)" class="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-white">
             <option value="all" ${finFilters.type === 'all' ? 'selected' : ''}>Всі типи</option>
             <option value="income" ${finFilters.type === 'income' ? 'selected' : ''}>Тільки доходи</option>
@@ -772,6 +807,7 @@
                 <tr class="border-b border-slate-200 bg-slate-50/50 text-xs font-medium text-slate-500 uppercase">
                   <th class="py-3.5 px-4">Дата</th>
                   <th class="py-3.5 px-4">Категорія</th>
+                  <th class="py-3.5 px-4">Рахунок</th>
                   <th class="py-3.5 px-4">Опис (Куди / Що)</th>
                   <th class="py-3.5 px-4">Скутер / Клієнт</th>
                   <th class="py-3.5 px-4 text-right">Сума</th>
@@ -790,6 +826,7 @@
                     <tr class="hover:bg-slate-50/50">
                       <td class="py-3.5 px-4 text-xs text-slate-500 whitespace-nowrap">${t.date}</td>
                       <td class="py-3.5 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-medium border ${badgeClass}">${t.category}</span></td>
+                      <td class="py-3.5 px-4 whitespace-nowrap">${getPaymentMethodBadge(t.payment_method)}</td>
                       <td class="py-3.5 px-4 text-slate-700 text-xs max-w-xs">${esc(t.comment || '—')}</td>
                       <td class="py-3.5 px-4 text-xs text-slate-600">
                         ${scooter ? `<div class="font-medium text-slate-800">${esc(scooter.code)} (${esc(scooter.model)})</div>` : ''}
@@ -813,7 +850,7 @@
       `;
     }
 
-    // --- Rentals Tab (Upgraded) ---
+    // --- Rentals Tab ---
     function setRentalFilter(f) {
       rentalFilter = f;
       render();
@@ -923,7 +960,7 @@
               <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
               <input id="rental-search-input" type="text" value="${esc(rentalSearch)}" oninput="onRentalSearchInput(this.value)" placeholder="Номер оренди, клієнт, TG, скутер..." class="w-full pl-9 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-slate-400">
             </div>
-            <div class="text-xs text-slate-400">Оплата фіксується в останній (7-й) день оренди</div>
+            <div class="text-xs text-slate-400">Оплата автоматично фіксується у «Фінансах»</div>
           </div>
           <div id="rentals-table-wrap" class="bg-white rounded-xl border border-slate-200 overflow-x-auto"></div>
         ` : `
@@ -956,7 +993,7 @@
             <tr class="border-b border-slate-200 bg-slate-50/50 text-xs font-medium text-slate-500 uppercase">
               <th class="py-3.5 px-4 cursor-pointer hover:text-slate-800" onclick="toggleRentalSort('rental_number')">Оренда ${sortIcon('rental_number')}</th>
               <th class="py-3.5 px-4">Клієнт</th>
-              <th class="py-3.5 px-4">Скутер та майно</th>
+              <th class="py-3.5 px-4">Скутер та спорядження</th>
               <th class="py-3.5 px-4 cursor-pointer hover:text-slate-800" onclick="toggleRentalSort('start_date')">Початок ${sortIcon('start_date')}</th>
               <th class="py-3.5 px-4 cursor-pointer hover:text-slate-800" onclick="toggleRentalSort('next_payment_date')">Оплата / Поверн. ${sortIcon('next_payment_date')}</th>
               <th class="py-3.5 px-4">Статус</th>
@@ -981,9 +1018,12 @@
                     <div class="text-xs text-slate-400">${esc(client.telegram || client.phone || '')}</div>
                   </td>
                   <td class="py-3.5 px-4 text-xs text-slate-700">
-                    <span class="font-semibold text-slate-900">${esc(scooter.code)}</span>
-                    ${scooter.battery ? ` • <span class="font-mono text-slate-500">${esc(scooter.battery)}</span>` : ''}
-                    ${scooter.model ? ` • <span>${esc(scooter.model)}</span>` : ''}
+                    <div>
+                      <span class="font-semibold text-slate-900">${esc(scooter.code)}</span>
+                      ${scooter.battery ? ` • <span class="font-mono text-slate-500">${esc(scooter.battery)}</span>` : ''}
+                      ${scooter.model ? ` • <span>${esc(scooter.model)}</span>` : ''}
+                    </div>
+                    ${renderAccessoriesBadges(r.accessories)}
                   </td>
                   <td class="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">${formatUaDate(r.start_date)}</td>
                   <td class="py-3.5 px-4 text-xs font-medium text-slate-900 whitespace-nowrap">${formatUaDate(r.next_payment_date)}</td>
@@ -996,7 +1036,7 @@
                     <button onclick="openContractModal('${r.client_id}', '${r.id}')" title="Договір по цій оренді" class="p-1.5 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-md"><i data-lucide="file-text" class="w-4 h-4"></i></button>
                     ${r.status === 'active' ? `
                       <button onclick="sendTgReminder('${r.id}')" title="Нагадати в Telegram" class="p-1.5 text-slate-500 hover:text-slate-900 rounded-md hover:bg-slate-100"><i data-lucide="send" class="w-4 h-4"></i></button>
-                      <button onclick="extendPayment('${r.id}', '${r.next_payment_date}')" title="Оплачено (+7 днів)" class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-md"><i data-lucide="check-circle" class="w-4 h-4"></i></button>
+                      <button onclick="openExtendPaymentModal('${r.id}')" title="Продовжити оренду" class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-md"><i data-lucide="check-circle" class="w-4 h-4"></i></button>
                       <button onclick="openCompleteRentalModal('${r.id}')" title="Завершити оренду" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-md"><i data-lucide="log-out" class="w-4 h-4"></i></button>
                     ` : ''}
                   </td>
@@ -1016,7 +1056,7 @@
       const monthNames = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'];
       const firstDay = new Date(calYear, calMonth, 1);
       const lastDay = new Date(calYear, calMonth + 1, 0);
-      const startWeekday = (firstDay.getDay() + 6) % 7; // Mon = 0
+      const startWeekday = (firstDay.getDay() + 6) % 7;
       const daysInMonth = lastDay.getDate();
       const todayStr = formatDate(new Date());
 
@@ -1055,7 +1095,7 @@
       wrap.innerHTML = `
         <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-            <h3 class="font-semibold text-sm text-slate-900">${monthNames[calMonth]} ${calYear} — Графік оплат (7-й день)</h3>
+            <h3 class="font-semibold text-sm text-slate-900">${monthNames[calMonth]} ${calYear} — Графік оплат та повернень</h3>
             <div class="flex items-center gap-1.5">
               <button onclick="shiftCalMonth(-1)" class="px-2.5 py-1 text-xs border border-slate-200 rounded-lg hover:bg-slate-50">←</button>
               <button onclick="calMonth=${today.getMonth()}; calYear=${today.getFullYear()}; render()" class="px-2.5 py-1 text-xs border border-slate-200 rounded-lg hover:bg-slate-50">Сьогодні</button>
@@ -1338,11 +1378,12 @@
                 const sc = state.scooters.find(s => s.id === r.scooter_id);
                 const st = getRentalStatusInfo(r);
                 return `
-                  <div class="p-3 flex flex-wrap items-center justify-between gap-2">
+                  <div class="p-3 flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <span class="font-semibold text-slate-800">${r.rental_number ? '№' + r.rental_number + ' • ' : ''}${sc?.code || '—'} (${sc?.model || ''})</span>
-                      <span class="text-slate-400 ml-2">з ${formatUaDate(r.start_date)}</span>
+                      <span class="text-slate-400 ml-2">з ${formatUaDate(r.start_date)} до ${formatUaDate(r.next_payment_date)}</span>
                       <div class="mt-1">${getDepositBadge(r)} ${r.deposit_note ? `<span class="text-slate-400 ml-1">(${esc(r.deposit_note)})</span>` : ''}</div>
+                      ${renderAccessoriesBadges(r.accessories)}
                     </div>
                     <span class="px-2 py-0.5 rounded-full font-medium ${st.classes}">${st.label}</span>
                   </div>
@@ -1358,13 +1399,14 @@
           ${clientTxs.length === 0 ? `<p class="text-xs text-slate-400">Фінансових операцій ще немає.</p>` : `
             <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs">
               ${clientTxs.slice(0, 8).map(t => `
-                <div class="p-3 flex items-center justify-between">
+                <div class="p-3 flex items-center justify-between gap-2">
                   <div>
                     <span class="text-slate-400 mr-2">${t.date}</span>
                     <span class="font-medium text-slate-800">${t.category}</span>
+                    <span class="ml-1.5">${getPaymentMethodBadge(t.payment_method)}</span>
                     ${t.comment ? `<span class="text-slate-400 ml-1">— ${esc(t.comment)}</span>` : ''}
                   </div>
-                  <span class="font-semibold ${t.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}">
+                  <span class="font-semibold whitespace-nowrap ${t.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}">
                     ${t.type === 'income' ? '+' : '-'}${Number(t.amount).toLocaleString()} ₴
                   </span>
                 </div>
@@ -1420,6 +1462,7 @@
       const defaultEnd = targetRental?.next_payment_date || addDays(new Date(), 7);
       const defaultAmount = targetRental?.amount || defaultScooter?.rate_week || 1900;
       const defaultDeposit = targetRental?.deposit ?? 2000;
+      const defaultAccessories = Array.isArray(targetRental?.accessories) ? targetRental.accessories : [];
 
       openModal(`Договір оренди — ${c.name}`, `
         <div>
@@ -1435,7 +1478,7 @@
             <input name="start_date" type="date" required value="${defaultStart}" class="${inputClass}">
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Кінець оренди (7-й день)</label>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Кінець оренди</label>
             <input name="end_date" type="date" required value="${defaultEnd}" class="${inputClass}">
           </div>
         </div>
@@ -1459,6 +1502,7 @@
           client: c,
           scooter: sc,
           rentalNumber: targetRental?.rental_number || null,
+          accessories: defaultAccessories,
           startDate: fd.get('start_date'),
           endDate: fd.get('end_date'),
           amount: Number(fd.get('amount') || 0),
@@ -1468,11 +1512,13 @@
       }, 'Сформувати договір');
     }
 
-    function generateContractPrintView({ client, scooter, rentalNumber, startDate, endDate, amount, deposit, city }) {
+    function generateContractPrintView({ client, scooter, rentalNumber, accessories = [], startDate, endDate, amount, deposit, city }) {
       const parkName = currentPark?.name || 'Парк оренди електроскутерів';
       const blank = '__________________________';
       const v = (val) => (val && String(val).trim()) ? esc(val) : blank;
       const contractNum = rentalNumber ? String(rentalNumber) : `${formatDate(new Date()).replace(/-/g, '')}-${String(Math.floor(100 + Math.random() * 900))}`;
+
+      const accRows = accessories.map(item => `<tr><td>${esc(item)}</td><td>1 шт.</td><td>Передано</td></tr>`).join('');
 
       const html = `<!DOCTYPE html>
 <html lang="uk">
@@ -1525,12 +1571,12 @@
 
     <h2>2. Строк оренди, оплата та застава</h2>
     <p>2.1. Строк дії оренди: з <b>${formatUaDate(startDate)}</b> по <b>${formatUaDate(endDate)}</b> включно (з можливістю продовження за погодженням Сторін).</p>
-    <p>2.2. Вартість оренди становить <b>${amount.toLocaleString()} грн</b>. Оплата за продовження здійснюється в останній (7-й) день поточного періоду оренди.</p>
-    <p>2.3. При отриманні транспортного засобу Орендар вносить гарантійну заставу у розмірі <b>${deposit.toLocaleString()} грн</b>. Застава повертається Орендарю в повному обсязі при поверненні електроскутера без пошкоджень та заборгованості по оренді. У разі пошкодження майна, втрати комплектуючих або прострочення оплати Орендодавець має право утримати відповідну суму із застави.</p>
+    <p>2.2. Вартість оренди становить <b>${amount.toLocaleString()} грн</b>. Оплата за продовження здійснюється в останній день поточного періоду оренди.</p>
+    <p>2.3. При отриманні транспортного засобу Орендар вносить гарантійну заставу у розмірі <b>${deposit.toLocaleString()} грн</b>. Застава повертається Орендарю в повному обсязі при поверненні електроскутера та додаткового спорядження без пошкоджень і заборгованості по оренді. У разі пошкодження майна, втрати комплектуючих або прострочення оплати Орендодавець має право утримати відповідну суму із застави.</p>
 
     <h2>3. Обов’язки та відповідальність Орендаря</h2>
     <p>3.1. Орендар зобов’язується дбайливо експлуатувати електроскутер, дотримуватися Правил дорожнього руху України, не передавати керування третім особам та не використовувати транспорт у стані алкогольного чи наркотичного сп’яніння.</p>
-    <p>3.2. Орендар несе повну матеріальну відповідальність за збереження електроскутера, акумуляторної батареї та зарядного пристрою з моменту підписання Акту приймання-передачі до моменту повернення Орендодавцю.</p>
+    <p>3.2. Орендар несе повну матеріальну відповідальність за збереження електроскутера, акумуляторної батареї, зарядного пристрою та додаткового спорядження з моменту підписання Акту приймання-передачі до моменту повернення Орендодавцю.</p>
     <p>3.3. У разі викрадення, ДТП або технічної несправності Орендар зобов’язаний негайно повідомити Орендодавця.</p>
 
     <h2>4. Реквізити та підписи сторін</h2>
@@ -1561,10 +1607,11 @@
       </div>
       <p>Орендодавець <b>${esc(parkName)}</b> передав, а Орендар <b>${v(client.name)}</b> прийняв в оренду наступне майно у технічно справному стані:</p>
       <table>
-        <tr><th>Найменування</th><th>Ідентифікатор / Серійний №</th><th>Примітка про стан</th></tr>
+        <tr><th>Найменування</th><th>Ідентифікатор / К-сть</th><th>Примітка про стан</th></tr>
         <tr><td>Електроскутер ${scooter ? esc(scooter.model) : blank}</td><td>${scooter ? esc(scooter.code) : blank}</td><td>Справний</td></tr>
         <tr><td>Акумуляторна батарея</td><td>${scooter && scooter.battery ? esc(scooter.battery) : 'В комплекті'}</td><td>Справна</td></tr>
         <tr><td>Зарядний пристрій + ключі</td><td>1 комплект</td><td>В наявності</td></tr>
+        ${accRows}
       </table>
       <p><b>Сума отриманої застави:</b> ${deposit.toLocaleString()} грн. <b>Оплата за оренду:</b> ${amount.toLocaleString()} грн.</p>
       <p>Претензій до зовнішнього вигляду та технічного стану Орендар не має.</p>
@@ -1665,32 +1712,82 @@
       showToast('Посилання для клієнта скопійовано!');
     }
 
-    async function extendPayment(rentalId, currentDate) {
-      const rental = state.rentals.find(r => r.id === rentalId);
-      const nextDate = addDays(new Date(currentDate), 7);
-      const { error } = await db.from('rentals').update({
-        next_payment_date: nextDate,
-        reminder_sent_date: null,
-        screenshot_received_date: null
-      }).eq('id', rentalId);
-      if (error) return showToast('Помилка оновлення');
+    function setExtendDays(baseDate, days, scooterId) {
+      const dateInput = document.getElementById('extend-next-date');
+      const amtInput = document.getElementById('extend-amount');
+      if (dateInput) dateInput.value = addDays(new Date(baseDate), days);
+      const sc = state.scooters.find(s => s.id === scooterId);
+      if (sc && amtInput) {
+        amtInput.value = (days % 7 === 0) ? (days / 7) * Number(sc.rate_week || 0) : days * Number(sc.rate_day || 0);
+      }
+    }
 
-      if (rental) {
-        const scooter = state.scooters.find(s => s.id === rental.scooter_id);
+    function openExtendPaymentModal(rentalId) {
+      const r = state.rentals.find(x => x.id === rentalId);
+      if (!r) return;
+      const client = state.clients.find(c => c.id === r.client_id);
+      const scooter = state.scooters.find(s => s.id === r.scooter_id);
+      const defaultNext = addDays(new Date(r.next_payment_date), 7);
+      const defaultAmt = Number(scooter?.rate_week || r.amount || 0);
+
+      openModal('Продовжити оренду та записати оплату', `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+          <b>${esc(client?.name || '—')}</b> • ${esc(scooter?.code || '—')} (${esc(scooter?.model || '')})
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1.5">На скільки продовжити?</label>
+          <div class="flex flex-wrap gap-1.5">
+            ${[1, 2, 3, 7, 14].map(d => `
+              <button type="button" onclick="setExtendDays('${r.next_payment_date}', ${d}, '${r.scooter_id}')" class="px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 bg-white hover:bg-slate-900 hover:text-white transition-colors">+${d} дн</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Нова дата оплати</label>
+            <input id="extend-next-date" name="next_payment_date" type="date" required value="${defaultNext}" class="${inputClass}">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Сума оплати (₴)</label>
+            <input id="extend-amount" name="amount" type="number" required value="${defaultAmt}" class="${inputClass}">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Куди прийшла оплата?</label>
+          <select name="payment_method" class="${inputClass}">
+            <option value="cash" ${r.payment_method !== 'card' ? 'selected' : ''}>💵 Готівка</option>
+            <option value="card" ${r.payment_method === 'card' ? 'selected' : ''}>💳 Картка</option>
+          </select>
+        </div>
+      `, async (fd) => {
+        const nextDate = fd.get('next_payment_date');
+        const amt = Number(fd.get('amount') || 0);
+        const pm = fd.get('payment_method') || 'cash';
+
+        const { error } = await db.from('rentals').update({
+          next_payment_date: nextDate,
+          amount: amt,
+          payment_method: pm,
+          reminder_sent_date: null,
+          screenshot_received_date: null
+        }).eq('id', r.id);
+        if (error) return showToast('Помилка оновлення');
+
         await db.from('transactions').insert({
           date: formatDate(new Date()),
           type: 'income',
           category: 'Оренда',
-          amount: Number(rental.amount) || 0,
-          client_id: rental.client_id,
-          scooter_id: rental.scooter_id,
-          rental_id: rental.id,
-          comment: `Оплата оренди (${scooter?.code || 'скутер'}) — продовження +7 дн`
+          amount: amt,
+          payment_method: pm,
+          client_id: r.client_id,
+          scooter_id: r.scooter_id,
+          rental_id: r.id,
+          comment: `Продовження оренди (${scooter?.code || 'скутер'}) до ${formatUaDate(nextDate)}`
         });
-      }
 
-      showToast('Оплату зафіксовано (+7 днів) і записано у фінанси');
-      await loadAllData();
+        showToast('Оренду продовжено та оплату записано у фінанси');
+        await loadAllData();
+      }, 'Підтвердити оплату');
     }
 
     function toggleWithholdFields(action) {
@@ -1704,12 +1801,19 @@
       const client = state.clients.find(c => c.id === r.client_id);
       const scooter = state.scooters.find(s => s.id === r.scooter_id);
       const dep = Number(r.deposit || 0);
+      const accs = Array.isArray(r.accessories) ? r.accessories : [];
 
       openModal('Завершити оренду', `
-        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
           <div><span class="text-slate-400">Клієнт:</span> <b class="text-slate-900">${esc(client?.name || '—')}</b></div>
           <div><span class="text-slate-400">Скутер:</span> <b class="text-slate-900">${esc(scooter?.code || '—')} (${esc(scooter?.model || '')})</b></div>
           <div><span class="text-slate-400">Застава за цією орендою:</span> <b class="text-slate-900">${dep.toLocaleString()} ₴</b></div>
+          ${accs.length > 0 ? `
+            <div class="pt-1.5 border-t border-slate-200">
+              <span class="text-slate-500 font-semibold">Перевірте повернення спорядження:</span>
+              ${renderAccessoriesBadges(accs)}
+            </div>
+          ` : ''}
         </div>
 
         ${dep > 0 ? `
@@ -1721,13 +1825,22 @@
             </select>
           </div>
           <div id="withhold-fields" class="hidden space-y-3 p-3.5 rounded-xl bg-rose-50/60 border border-rose-200">
-            <div>
-              <label class="block text-xs font-medium text-rose-800 mb-1">Сума утримання (₴)</label>
-              <input name="deposit_withheld" type="number" min="0" max="${dep}" value="${dep}" class="${inputClass} bg-white">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-rose-800 mb-1">Сума утримання (₴)</label>
+                <input name="deposit_withheld" type="number" min="0" max="${dep}" value="${dep}" class="${inputClass} bg-white">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-rose-800 mb-1">Рахунок</label>
+                <select name="payment_method" class="${inputClass} bg-white">
+                  <option value="cash">💵 Готівка</option>
+                  <option value="card">💳 Картка</option>
+                </select>
+              </div>
             </div>
             <div>
               <label class="block text-xs font-medium text-rose-800 mb-1">Причина (запишеться у «Фінанси» як компенсація)</label>
-              <input name="deposit_note" placeholder="Напр.: Пошкоджений пластик / борг за оренду" class="${inputClass} bg-white">
+              <input name="deposit_note" placeholder="Напр.: Пошкоджений пластик / не повернув тримач" class="${inputClass} bg-white">
             </div>
           </div>
         ` : `<input type="hidden" name="deposit_status" value="returned">`}
@@ -1735,6 +1848,7 @@
         const depStatus = fd.get('deposit_status') || 'returned';
         const withheld = depStatus === 'withheld' ? Number(fd.get('deposit_withheld') || 0) : 0;
         const depNote = fd.get('deposit_note') || null;
+        const pm = fd.get('payment_method') || 'cash';
 
         await db.from('rentals').update({
           status: 'completed',
@@ -1753,6 +1867,7 @@
             type: 'income',
             category: 'Штраф / Компенсація',
             amount: withheld,
+            payment_method: pm,
             client_id: r.client_id,
             scooter_id: r.scooter_id,
             rental_id: r.id,
@@ -1825,12 +1940,19 @@
 
     function openAddTransactionModal() {
       openModal('Нова фінансова операція', `
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-3 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Тип операції</label>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Тип</label>
             <select name="type" onchange="updateTxCategories(this.value)" class="${inputClass}">
               <option value="income">🟢 Дохід (+)</option>
               <option value="expense">🔴 Витрата (-)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Рахунок</label>
+            <select name="payment_method" class="${inputClass}">
+              <option value="cash">💵 Готівка</option>
+              <option value="card">💳 Картка</option>
             </select>
           </div>
           <div>
@@ -1874,6 +1996,7 @@
         const { error } = await db.from('transactions').insert({
           date: fd.get('date'),
           type: fd.get('type'),
+          payment_method: fd.get('payment_method') || 'cash',
           category: fd.get('category'),
           amount: Number(fd.get('amount')),
           comment: fd.get('comment') || null,
@@ -2045,10 +2168,37 @@
       });
     }
 
-    function onRentalScooterChange(scooterId) {
-      const sc = state.scooters.find(s => s.id === scooterId);
-      const amt = document.getElementById('rental-amount-input');
-      if (sc && amt) amt.value = sc.rate_week || 1900;
+    // --- Smart Rental Form Helpers ---
+    function setRentalDuration(days) {
+      const startInput = document.getElementById('rental-start-date');
+      const endInput = document.getElementById('rental-end-date');
+      if (!startInput || !endInput) return;
+      const base = startInput.value ? new Date(startInput.value) : new Date();
+      endInput.value = addDays(base, days);
+      recalcRentalAmount();
+    }
+
+    function recalcRentalAmount() {
+      const scooterSel = document.getElementById('rental-scooter-select');
+      const startInput = document.getElementById('rental-start-date');
+      const endInput = document.getElementById('rental-end-date');
+      const amtInput = document.getElementById('rental-amount-input');
+      const daysLabel = document.getElementById('rental-days-label');
+      if (!scooterSel || !startInput || !endInput || !amtInput) return;
+
+      const sc = state.scooters.find(s => s.id === scooterSel.value);
+      const d1 = new Date(startInput.value);
+      const d2 = new Date(endInput.value);
+      const diffDays = Math.max(1, Math.round((d2 - d1) / (1000 * 60 * 60 * 24)));
+
+      if (daysLabel) daysLabel.textContent = `(${diffDays} дн.)`;
+      if (sc) {
+        if (diffDays % 7 === 0) {
+          amtInput.value = (diffDays / 7) * Number(sc.rate_week || 0);
+        } else {
+          amtInput.value = diffDays * Number(sc.rate_day || 0);
+        }
+      }
     }
 
     function openAddRentalModal() {
@@ -2058,27 +2208,48 @@
       if (allowedClients.length === 0) return showToast('Немає доступних клієнтів (або всі в чорному списку)');
 
       const firstRate = freeScooters[0]?.rate_week || 1900;
+      const todayStr = formatDate(new Date());
 
       openModal('Оформити оренду', `
-        <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Скутер</label>
-          <select name="scooter_id" onchange="onRentalScooterChange(this.value)" class="${inputClass}">
-            ${freeScooters.map(s => `<option value="${s.id}">${s.code} — ${s.model} (${s.rate_week} ₴/тиж)</option>`).join('')}
-          </select>
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Клієнт</label>
-          <select name="client_id" class="${inputClass}">
-            ${allowedClients.map(c => `<option value="${c.id}">${c.name} (${c.phone})</option>`).join('')}
-          </select>
-        </div>
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Оплата (7-й день)</label>
-            <input name="next_payment_date" type="date" required value="${addDays(today, 7)}" class="${inputClass}">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Скутер</label>
+            <select id="rental-scooter-select" name="scooter_id" onchange="recalcRentalAmount()" class="${inputClass}">
+              ${freeScooters.map(s => `<option value="${s.id}">${s.code} — ${s.model} (${s.rate_day}₴/д | ${s.rate_week}₴/т)</option>`).join('')}
+            </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Оплата (₴)</label>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Клієнт</label>
+            <select name="client_id" class="${inputClass}">
+              ${allowedClients.map(c => `<option value="${c.id}">${c.name} (${c.phone})</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-medium text-slate-600">Термін оренди <span id="rental-days-label" class="text-slate-400">(7 дн.)</span></label>
+            <div class="flex gap-1">
+              ${[1, 2, 3, 7, 14].map(d => `
+                <button type="button" onclick="setRentalDuration(${d})" class="px-2 py-0.5 text-[11px] font-medium rounded border border-slate-200 bg-slate-50 hover:bg-slate-900 hover:text-white transition-colors">${d} дн</button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-0.5">Початок</label>
+              <input id="rental-start-date" name="start_date" type="date" required value="${todayStr}" onchange="recalcRentalAmount()" class="${inputClass}">
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-0.5">Оплата / Повернення</label>
+              <input id="rental-end-date" name="next_payment_date" type="date" required value="${addDays(today, 7)}" onchange="recalcRentalAmount()" class="${inputClass}">
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Сума оренди (₴)</label>
             <input id="rental-amount-input" name="amount" type="number" required value="${firstRate}" class="${inputClass}">
           </div>
           <div>
@@ -2086,22 +2257,77 @@
             <input name="deposit" type="number" required value="2000" class="${inputClass}">
           </div>
         </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <label class="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+            <input type="checkbox" name="record_payment" checked class="rounded border-slate-300 text-slate-900">
+            Оплата отримана зараз — записати у «Фінанси»
+          </label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium cursor-pointer">
+              <input type="radio" name="payment_method" value="cash" checked> 💵 Готівка
+            </label>
+            <label class="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium cursor-pointer">
+              <input type="radio" name="payment_method" value="card"> 💳 Картка
+            </label>
+          </div>
+        </div>
+
+        <div class="pt-1">
+          <label class="block text-xs font-medium text-slate-600 mb-2">Додаткове спорядження (прив’яжеться до оренди)</label>
+          <div class="grid grid-cols-2 gap-2">
+            ${ACCESSORIES_LIST.map(item => `
+              <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs text-slate-700 cursor-pointer">
+                <input type="checkbox" name="accessories" value="${esc(item)}" class="rounded border-slate-300 text-slate-900">
+                <span>${esc(item)}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
       `, async (fd) => {
         const scooterId = fd.get('scooter_id');
-        const { error } = await db.from('rentals').insert({
+        const clientId = fd.get('client_id');
+        const startDate = fd.get('start_date') || formatDate(new Date());
+        const nextDate = fd.get('next_payment_date');
+        const amount = Number(fd.get('amount') || 0);
+        const deposit = Number(fd.get('deposit') || 0);
+        const paymentMethod = fd.get('payment_method') || 'cash';
+        const recordPayment = fd.get('record_payment') === 'on';
+        const accessories = fd.getAll('accessories');
+
+        const { data: inserted, error } = await db.from('rentals').insert({
           park_id: currentProfile.park_id,
           scooter_id: scooterId,
-          client_id: fd.get('client_id'),
-          start_date: formatDate(new Date()),
-          next_payment_date: fd.get('next_payment_date'),
-          amount: Number(fd.get('amount')),
-          deposit: Number(fd.get('deposit') || 0),
+          client_id: clientId,
+          start_date: startDate,
+          next_payment_date: nextDate,
+          amount,
+          deposit,
           deposit_status: 'held',
+          payment_method: paymentMethod,
+          accessories,
           status: 'active'
-        });
+        }).select().single();
+
         if (error) return showToast('Помилка оформлення оренди');
         await db.from('scooters').update({ status: 'rented' }).eq('id', scooterId);
-        showToast('Оренду оформлено');
+
+        if (recordPayment && amount > 0) {
+          const scooter = state.scooters.find(s => s.id === scooterId);
+          await db.from('transactions').insert({
+            date: startDate,
+            type: 'income',
+            category: 'Оренда',
+            amount,
+            payment_method: paymentMethod,
+            client_id: clientId,
+            scooter_id: scooterId,
+            rental_id: inserted?.id || null,
+            comment: `Оформлення оренди (${scooter?.code || 'скутер'}) з ${formatUaDate(startDate)} по ${formatUaDate(nextDate)}`
+          });
+        }
+
+        showToast(recordPayment ? 'Оренду оформлено та оплату записано у фінанси' : 'Оренду оформлено');
         await loadAllData();
       });
     }
