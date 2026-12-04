@@ -30,7 +30,7 @@
       <div class="flex items-center gap-3 mb-6">
         <img src="logo.png" alt="Logo" class="w-10 h-10 rounded-lg object-cover bg-slate-900 shrink-0" onerror="this.style.display='none'">
         <div>
-          <h1 class="font-semibold text-slate-900 leading-tight">BE FAST | Оренда електроскутерів м.Львів</h1>
+          <h1 class="font-semibold text-slate-900 leading-tight">RentCRM</h1>
           <p class="text-xs text-slate-500">Вхід у кабінет парку</p>
         </div>
       </div>
@@ -166,11 +166,11 @@
     </div>
   </div>
 
-  <!-- Client Profile Modal Container -->
+  <!-- Detail / Stats Modal Container -->
   <div id="profile-modal" class="fixed inset-0 modal-backdrop hidden items-center justify-center p-4 z-40">
     <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl overflow-hidden max-h-[90vh] flex flex-col">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
-        <h3 id="profile-modal-title" class="font-semibold text-slate-900">Картка клієнта</h3>
+        <h3 id="profile-modal-title" class="font-semibold text-slate-900">Картка</h3>
         <button onclick="closeProfileModal()" class="text-slate-400 hover:text-slate-600">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
@@ -270,6 +270,9 @@
       scooterId: 'all',
       paymentMethod: 'all'
     };
+
+    let scooterSearch = '';
+    let scooterStatusFilter = 'all';
 
     let partSearch = '';
     let partCategoryFilter = 'all';
@@ -544,10 +547,10 @@
         actionBtn.onclick = openAddRentalModal;
         renderRentals(container);
       } else if (currentTab === 'scooters') {
-        titleEl.textContent = 'Автопарк (Скутери)';
+        titleEl.textContent = `Автопарк (${state.scooters.length})`;
         actionBtn.classList.remove('hidden');
         actionText.textContent = 'Додати скутер';
-        actionBtn.onclick = openAddScooterModal;
+        actionBtn.onclick = () => openScooterFormModal(null);
         renderScooters(container);
       } else if (currentTab === 'parts') {
         titleEl.textContent = `Склад запчастин (${state.parts.length})`;
@@ -1045,7 +1048,7 @@
                   </td>
                   <td class="py-3.5 px-4 text-xs text-slate-700">
                     <div>
-                      <span class="font-semibold text-slate-900">${esc(scooter.code)}</span>
+                      <button onclick="openScooterStatsModal('${r.scooter_id}')" class="font-semibold text-slate-900 hover:text-blue-600">${esc(scooter.code)}</button>
                       ${scooter.battery ? ` • <span class="font-mono text-slate-500">${esc(scooter.battery)}</span>` : ''}
                       ${scooter.model ? ` • <span>${esc(scooter.model)}</span>` : ''}
                     </div>
@@ -1136,45 +1139,396 @@
       `;
     }
 
-    // --- Scooters Tab ---
+    // --- Scooters Tab (Картка, фінанси, окупність, історія ремонтів та оренд) ---
+    function onScooterSearchInput(val) {
+      scooterSearch = val;
+      renderScootersTableOnly();
+    }
+
+    function setScooterStatusFilter(val) {
+      scooterStatusFilter = val;
+      render();
+    }
+
+    function getScooterTransactions(scooterId) {
+      return state.transactions.filter(t => t.scooter_id === scooterId);
+    }
+
+    function getScooterPaybackStats(s) {
+      const txs = getScooterTransactions(s.id);
+      const earned = txs.filter(t => t.type === 'income').reduce((sum, t) => sum + Number(t.amount || 0), 0);
+      const repairSpent = txs.filter(t => t.type === 'expense').reduce((sum, t) => sum + Number(t.amount || 0), 0);
+      const purchase = Number(s.purchase_price || 0);
+      const netCashflow = earned - repairSpent;
+      const paybackBalance = netCashflow - purchase;
+      return { earned, repairSpent, purchase, netCashflow, paybackBalance };
+    }
+
+    function getFilteredScooters() {
+      const q = scooterSearch.trim().toLowerCase();
+      return state.scooters.filter(s => {
+        if (scooterStatusFilter !== 'all' && s.status !== scooterStatusFilter) return false;
+        if (q) {
+          const hay = `${s.code || ''} ${s.model || ''} ${s.battery || ''} ${s.notes || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
     function renderScooters(container) {
-      if (state.scooters.length === 0) {
-        container.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">Автопарк порожній. Додайте свій перший скутер.</div>`;
+      const total = state.scooters.length;
+      const freeCnt = state.scooters.filter(s => s.status === 'free').length;
+      const rentedCnt = state.scooters.filter(s => s.status === 'rented').length;
+      const repairCnt = state.scooters.filter(s => s.status === 'repair').length;
+
+      const filterBtn = (key, label) => `
+        <button onclick="setScooterStatusFilter('${key}')" class="px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${scooterStatusFilter === key ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}">
+          ${label}
+        </button>
+      `;
+
+      container.innerHTML = `
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+          <div class="bg-white p-5 rounded-xl border border-slate-200">
+            <p class="text-xs font-medium text-slate-500 uppercase">Всього скутерів</p>
+            <p class="text-2xl font-bold text-slate-900 mt-1">${total}</p>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200">
+            <p class="text-xs font-medium text-slate-500 uppercase">Вільні зараз</p>
+            <p class="text-2xl font-bold text-emerald-600 mt-1">${freeCnt}</p>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200">
+            <p class="text-xs font-medium text-slate-500 uppercase">В оренді</p>
+            <p class="text-2xl font-bold text-slate-900 mt-1">${rentedCnt}</p>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200">
+            <p class="text-xs font-medium text-slate-500 uppercase">На ремонті / ТО</p>
+            <p class="text-2xl font-bold text-amber-600 mt-1">${repairCnt}</p>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <div class="relative w-full sm:w-72">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+            <input type="text" value="${esc(scooterSearch)}" oninput="onScooterSearchInput(this.value)" placeholder="Номер / VIN, модель, акумулятор..." class="w-full pl-9 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-slate-400">
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${filterBtn('all', `Усі (${total})`)}
+            ${filterBtn('free', `Вільні (${freeCnt})`)}
+            ${filterBtn('rented', `В оренді (${rentedCnt})`)}
+            ${filterBtn('repair', `На ремонті (${repairCnt})`)}
+          </div>
+        </div>
+
+        <div id="scooters-table-wrap" class="bg-white rounded-xl border border-slate-200 overflow-x-auto"></div>
+      `;
+
+      renderScootersTableOnly();
+    }
+
+    function renderScootersTableOnly() {
+      const wrap = document.getElementById('scooters-table-wrap');
+      if (!wrap) return;
+      const list = getFilteredScooters();
+
+      if (list.length === 0) {
+        wrap.innerHTML = `<div class="p-10 text-center text-sm text-slate-500">Скутерів не знайдено. Натисніть «Додати скутер», щоб заповнити автопарк.</div>`;
         return;
       }
-      container.innerHTML = `
-        <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="border-b border-slate-200 bg-slate-50/50 text-xs font-medium text-slate-500 uppercase">
-                <th class="py-3.5 px-4">Номер / VIN</th>
-                <th class="py-3.5 px-4">Модель</th>
-                <th class="py-3.5 px-4">Акумулятор</th>
-                <th class="py-3.5 px-4">Тариф (Доба / Тиж.)</th>
-                <th class="py-3.5 px-4">Статус</th>
-                <th class="py-3.5 px-4 text-right">Дії</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100 text-sm">
-              ${state.scooters.map(s => `
+
+      wrap.innerHTML = `
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 bg-slate-50/50 text-xs font-medium text-slate-500 uppercase">
+              <th class="py-3.5 px-4">Скутер / Модель</th>
+              <th class="py-3.5 px-4">Акумулятор / Пробіг</th>
+              <th class="py-3.5 px-4">Тариф (Доба / Тиж.)</th>
+              <th class="py-3.5 px-4 text-right">Окупність (Баланс)</th>
+              <th class="py-3.5 px-4">Статус</th>
+              <th class="py-3.5 px-4 text-right">Дії</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-sm">
+            ${list.map(s => {
+              const stats = getScooterPaybackStats(s);
+              const activeRental = state.rentals.find(r => r.scooter_id === s.id && r.status === 'active');
+              const activeClient = activeRental ? state.clients.find(c => c.id === activeRental.client_id) : null;
+
+              const mileage = Number(s.mileage || 0);
+              const nextService = Number(s.next_service_km || 0);
+              const serviceDue = nextService > 0 && mileage >= nextService;
+
+              return `
                 <tr class="hover:bg-slate-50/50">
-                  <td class="py-3.5 px-4 font-medium text-slate-900">${esc(s.code)}</td>
-                  <td class="py-3.5 px-4 text-slate-700">${esc(s.model)}</td>
-                  <td class="py-3.5 px-4 text-slate-500 text-xs font-mono">${esc(s.battery || '—')}</td>
-                  <td class="py-3.5 px-4 text-slate-700">${s.rate_day} ₴ / ${s.rate_week} ₴</td>
-                  <td class="py-3.5 px-4">${getScooterStatusBadge(s.status)}</td>
-                  <td class="py-3.5 px-4 text-right space-x-1">
+                  <td class="py-3.5 px-4">
+                    <div class="flex items-center gap-2">
+                      <button onclick="openScooterStatsModal('${s.id}')" class="font-semibold text-slate-900 hover:text-blue-600 text-left">${esc(s.code)}</button>
+                      <button onclick="openScooterStatsModal('${s.id}')" title="Фінанси, окупність та історія скутера" class="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors">
+                        <i data-lucide="bar-chart-2" class="w-4 h-4"></i>
+                      </button>
+                    </div>
+                    <div class="text-xs text-slate-500 mt-0.5">${esc(s.model)} ${s.notes ? `• <span class="italic text-slate-400">${esc(s.notes)}</span>` : ''}</div>
+                    ${activeClient ? `<div class="text-[11px] text-emerald-700 mt-0.5">Орендар: <b>${esc(activeClient.name)}</b> (до ${formatUaDate(activeRental.next_payment_date)})</div>` : ''}
+                  </td>
+                  <td class="py-3.5 px-4 text-xs">
+                    <div class="font-mono text-slate-700">${esc(s.battery || '—')}</div>
+                    <div class="mt-0.5 ${serviceDue ? 'text-rose-600 font-semibold' : 'text-slate-400'}">
+                      ${mileage > 0 ? `${mileage.toLocaleString()} км` : 'Пробіг не вказано'}
+                      ${nextService > 0 ? ` / ТО: ${nextService.toLocaleString()} км` : ''}
+                    </div>
+                  </td>
+                  <td class="py-3.5 px-4 text-slate-700 whitespace-nowrap">${Number(s.rate_day || 0).toLocaleString()} ₴ / ${Number(s.rate_week || 0).toLocaleString()} ₴</td>
+                  <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                    <div class="font-semibold ${stats.paybackBalance >= 0 ? 'text-emerald-600' : 'text-rose-600'}">
+                      ${stats.paybackBalance > 0 ? '+' : ''}${stats.paybackBalance.toLocaleString()} ₴
+                    </div>
+                    <div class="text-[11px] text-slate-400">
+                      Дохід: +${stats.earned.toLocaleString()} • Витрати: -${stats.repairSpent.toLocaleString()}
+                    </div>
+                  </td>
+                  <td class="py-3.5 px-4 whitespace-nowrap">${getScooterStatusBadge(s.status)}</td>
+                  <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
+                    <button onclick="openScooterFormModal('${s.id}')" title="Редагувати скутер" class="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md"><i data-lucide="pencil" class="w-4 h-4"></i></button>
                     ${s.status !== 'rented' ? `
-                      <button onclick="toggleScooterRepair('${s.id}', '${s.status}')" title="В ремонт / З ремонту" class="p-1.5 text-slate-500 hover:text-amber-600 rounded-md hover:bg-amber-50"><i data-lucide="wrench" class="w-4 h-4"></i></button>
+                      <button onclick="toggleScooterRepair('${s.id}', '${s.status}')" title="${s.status === 'repair' ? 'Повернути з ремонту' : 'Відправити в ремонт'}" class="p-1.5 ${s.status === 'repair' ? 'text-emerald-600 hover:bg-emerald-50' : 'text-slate-500 hover:text-amber-600 hover:bg-amber-50'} rounded-md"><i data-lucide="wrench" class="w-4 h-4"></i></button>
                       <button onclick="deleteRow('scooters', '${s.id}')" title="Видалити" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
-                    ` : '<span class="text-xs text-slate-400">В оренді</span>'}
+                    ` : ''}
                   </td>
                 </tr>
-              `).join('')}
-            </tbody>
-          </table>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+      lucide.createIcons();
+    }
+
+    function openScooterStatsModal(scooterId, fromDate = '', toDate = '') {
+      const s = state.scooters.find(x => x.id === scooterId);
+      if (!s) return;
+
+      const allTxs = getScooterTransactions(s.id);
+      const filteredTxs = allTxs.filter(t => {
+        if (fromDate && t.date < fromDate) return false;
+        if (toDate && t.date > toDate) return false;
+        return true;
+      });
+
+      const periodIncome = filteredTxs.filter(t => t.type === 'income').reduce((sum, t) => sum + Number(t.amount || 0), 0);
+      const periodExpense = filteredTxs.filter(t => t.type === 'expense').reduce((sum, t) => sum + Number(t.amount || 0), 0);
+      const purchasePrice = Number(s.purchase_price || 0);
+      const totalStats = getScooterPaybackStats(s);
+
+      const scooterRentals = state.rentals.filter(r => r.scooter_id === s.id);
+      const repairTxs = filteredTxs.filter(t => t.type === 'expense');
+
+      document.getElementById('profile-modal-title').textContent = `Картка скутера — ${s.code} (${s.model})`;
+      document.getElementById('profile-modal-body').innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs">
+          <div class="flex flex-wrap items-center gap-3">
+            ${getScooterStatusBadge(s.status)}
+            <span>АКБ: <b class="font-mono">${esc(s.battery || '—')}</b></span>
+            <span>Пробіг: <b>${Number(s.mileage || 0).toLocaleString()} км</b></span>
+            ${s.next_service_km ? `<span>Наступне ТО: <b>${Number(s.next_service_km).toLocaleString()} км</b></span>` : ''}
+          </div>
+          <button onclick="closeProfileModal(); openScooterFormModal('${s.id}')" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1.5">
+            <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Редагувати
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-slate-500 font-medium">Період фінансів:</span>
+            <input id="sc-stat-from" type="date" value="${fromDate}" class="px-2.5 py-1 bg-white border border-slate-200 rounded-lg">
+            <span class="text-slate-400">—</span>
+            <input id="sc-stat-to" type="date" value="${toDate}" class="px-2.5 py-1 bg-white border border-slate-200 rounded-lg">
+            <button onclick="openScooterStatsModal('${s.id}', document.getElementById('sc-stat-from').value, document.getElementById('sc-stat-to').value)" class="px-3 py-1 bg-slate-900 text-white font-medium rounded-lg hover:bg-slate-800">Застосувати</button>
+          </div>
+          <button onclick="openScooterStatsModal('${s.id}', '', '')" class="text-slate-500 hover:text-slate-900 font-medium">За весь час</button>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+            <p class="text-[11px] font-medium text-slate-500 uppercase">Ціна закупки</p>
+            <p class="text-lg font-bold text-slate-900 mt-1">${purchasePrice.toLocaleString()} ₴</p>
+          </div>
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+            <p class="text-[11px] font-medium text-slate-500 uppercase">Заробив (період)</p>
+            <p class="text-lg font-bold text-emerald-600 mt-1">+${periodIncome.toLocaleString()} ₴</p>
+          </div>
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+            <p class="text-[11px] font-medium text-slate-500 uppercase">Витрати / ТО</p>
+            <p class="text-lg font-bold text-rose-600 mt-1">-${periodExpense.toLocaleString()} ₴</p>
+          </div>
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+            <p class="text-[11px] font-medium text-slate-500 uppercase">Загальна окупність</p>
+            <p class="text-lg font-bold ${totalStats.paybackBalance >= 0 ? 'text-emerald-600' : 'text-rose-600'} mt-1">
+              ${totalStats.paybackBalance > 0 ? '+' : ''}${totalStats.paybackBalance.toLocaleString()} ₴
+            </p>
+          </div>
+        </div>
+
+        <div>
+          <h5 class="text-xs font-semibold text-slate-500 uppercase mb-2.5">Історія ремонтів, запчастин та витрат (${repairTxs.length})</h5>
+          ${repairTxs.length === 0 ? `
+            <p class="text-xs text-slate-400 bg-slate-50 p-4 rounded-xl border border-slate-100">За обраний період ремонтів та витрат по цьому скутеру не зафіксовано.</p>
+          ` : `
+            <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs">
+              ${repairTxs.map(t => {
+                const amt = Number(t.amount || 0);
+                return `
+                  <div class="p-3 flex items-start justify-between gap-3">
+                    <div>
+                      <div class="font-medium text-slate-900">
+                        <span class="text-slate-400 mr-1.5">${t.date}</span>
+                        ${esc(t.category)}
+                      </div>
+                      <div class="text-slate-600 mt-0.5">${esc(t.comment || 'Без опису')}</div>
+                    </div>
+                    <div class="text-right whitespace-nowrap">
+                      <div class="font-semibold ${amt > 0 ? 'text-rose-600' : 'text-slate-500'}">
+                        ${amt > 0 ? `-${amt.toLocaleString()} ₴` : 'Зі складу (0 ₴)'}
+                      </div>
+                      <div class="mt-0.5">${getPaymentMethodBadge(t.payment_method)}</div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+
+        <div>
+          <h5 class="text-xs font-semibold text-slate-500 uppercase mb-2.5">Історія оренд скутера (${scooterRentals.length})</h5>
+          ${scooterRentals.length === 0 ? `
+            <p class="text-xs text-slate-400 bg-slate-50 p-4 rounded-xl border border-slate-100">Цей скутер ще не здавався в оренду.</p>
+          ` : `
+            <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs">
+              ${scooterRentals.map(r => {
+                const cl = state.clients.find(c => c.id === r.client_id);
+                const st = getRentalStatusInfo(r);
+                return `
+                  <div class="p-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span class="font-semibold text-slate-900">${r.rental_number ? '№' + r.rental_number + ' • ' : ''}${esc(cl?.name || 'Клієнт')}</span>
+                      <span class="text-slate-400 ml-2">з ${formatUaDate(r.start_date)} по ${formatUaDate(r.next_payment_date)}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-semibold text-slate-800">${Number(r.amount || 0).toLocaleString()} ₴</span>
+                      <span class="px-2 py-0.5 rounded-full font-medium ${st.classes}">${st.label}</span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+
+        <div>
+          <h5 class="text-xs font-semibold text-slate-500 uppercase mb-2.5">Усі фінансові операції по скутеру (${filteredTxs.length})</h5>
+          ${filteredTxs.length === 0 ? `
+            <p class="text-xs text-slate-400 bg-slate-50 p-4 rounded-xl border border-slate-100">Операцій за обраний період немає.</p>
+          ` : `
+            <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs">
+              ${filteredTxs.map(t => {
+                const isInc = t.type === 'income';
+                const amt = Number(t.amount || 0);
+                return `
+                  <div class="p-3 flex items-start justify-between gap-3">
+                    <div>
+                      <span class="text-slate-400 mr-1.5">${t.date}</span>
+                      <span class="font-medium text-slate-800">${esc(t.category)}</span>
+                      ${t.comment ? `<div class="text-slate-500 mt-0.5">${esc(t.comment)}</div>` : ''}
+                    </div>
+                    <div class="text-right whitespace-nowrap font-semibold ${amt === 0 ? 'text-slate-500' : (isInc ? 'text-emerald-600' : 'text-rose-600')}">
+                      ${amt === 0 ? '0 ₴' : `${isInc ? '+' : '-'}${amt.toLocaleString()} ₴`}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
         </div>
       `;
+
+      const modal = document.getElementById('profile-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function openScooterFormModal(scooterId = null) {
+      const s = scooterId ? state.scooters.find(x => x.id === scooterId) : null;
+      const isEdit = !!s;
+
+      openModal(isEdit ? `Редагувати скутер ${s.code}` : 'Додати скутер', `
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Модель *</label>
+          <input name="model" required value="${esc(s?.model)}" placeholder="Yadea G5 Pro / CR 21" class="${inputClass}">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Номер / VIN *</label>
+            <input name="code" required value="${esc(s?.code)}" placeholder="SC-001" class="${inputClass}">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Акумулятор</label>
+            <input name="battery" value="${esc(s?.battery)}" placeholder="BAT-101" class="${inputClass}">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Тариф (Доба, ₴) *</label>
+            <input name="rate_day" type="number" required value="${s?.rate_day ?? 350}" class="${inputClass}">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Тариф (Тиждень, ₴) *</label>
+            <input name="rate_week" type="number" required value="${s?.rate_week ?? 1900}" class="${inputClass}">
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Ціна закупки (₴)</label>
+            <input name="purchase_price" type="number" min="0" value="${s?.purchase_price ?? 0}" placeholder="38000" class="${inputClass}">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Пробіг (км)</label>
+            <input name="mileage" type="number" min="0" value="${s?.mileage ?? 0}" placeholder="1250" class="${inputClass}">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Планове ТО (км)</label>
+            <input name="next_service_km" type="number" min="0" value="${s?.next_service_km ?? ''}" placeholder="3000" class="${inputClass}">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Примітка (стан, особливості)</label>
+          <input name="notes" value="${esc(s?.notes)}" placeholder="Нова гума, встановлено GPS-трекер..." class="${inputClass}">
+        </div>
+      `, async (fd) => {
+        const payload = {
+          park_id: currentProfile.park_id,
+          model: fd.get('model'),
+          code: fd.get('code'),
+          battery: fd.get('battery') || null,
+          rate_day: Number(fd.get('rate_day') || 0),
+          rate_week: Number(fd.get('rate_week') || 0),
+          purchase_price: Number(fd.get('purchase_price') || 0),
+          mileage: Number(fd.get('mileage') || 0),
+          next_service_km: fd.get('next_service_km') ? Number(fd.get('next_service_km')) : null,
+          notes: fd.get('notes') || null
+        };
+
+        if (!isEdit) payload.status = 'free';
+
+        const { error } = isEdit
+          ? await db.from('scooters').update(payload).eq('id', s.id)
+          : await db.from('scooters').insert(payload);
+
+        if (error) return showToast('Помилка збереження скутера');
+        showToast(isEdit ? 'Дані скутера оновлено' : 'Скутер додано');
+        await loadAllData();
+      });
     }
 
     // --- Parts (Запчастини) Tab ---
@@ -2421,6 +2775,7 @@
     async function toggleScooterRepair(id, currentStatus) {
       const nextStatus = currentStatus === 'repair' ? 'free' : 'repair';
       await db.from('scooters').update({ status: nextStatus }).eq('id', id);
+      showToast(nextStatus === 'repair' ? 'Скутер переведено на ремонт' : 'Скутер повернуто в роботу');
       await loadAllData();
     }
 
@@ -2675,33 +3030,6 @@
 
         if (error) return showToast('Помилка збереження клієнта');
         showToast(isEdit ? 'Дані клієнта оновлено' : 'Клієнта додано');
-        await loadAllData();
-      });
-    }
-
-    function openAddScooterModal() {
-      openModal('Додати скутер', `
-        <div><label class="block text-xs font-medium text-slate-600 mb-1">Модель</label><input name="model" required placeholder="Yadea G5 Pro" class="${inputClass}"></div>
-        <div class="grid grid-cols-2 gap-3">
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">Номер / VIN</label><input name="code" required placeholder="SC-001" class="${inputClass}"></div>
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">Акумулятор</label><input name="battery" placeholder="BAT-101" class="${inputClass}"></div>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">Тариф (Доба, ₴)</label><input name="rate_day" type="number" required value="350" class="${inputClass}"></div>
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">Тариф (Тиждень, ₴)</label><input name="rate_week" type="number" required value="1900" class="${inputClass}"></div>
-        </div>
-      `, async (fd) => {
-        const { error } = await db.from('scooters').insert({
-          park_id: currentProfile.park_id,
-          model: fd.get('model'),
-          code: fd.get('code'),
-          battery: fd.get('battery'),
-          rate_day: Number(fd.get('rate_day')),
-          rate_week: Number(fd.get('rate_week')),
-          status: 'free'
-        });
-        if (error) return showToast('Помилка збереження');
-        showToast('Скутер додано');
         await loadAllData();
       });
     }
