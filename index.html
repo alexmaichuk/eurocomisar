@@ -1377,14 +1377,28 @@
 </body>
 </html>`;
 
-      const win = window.open('', '_blank');
-      if (!win) {
-        showToast('Браузер заблокував нове вікно — дозвольте спливаючі вікна');
-        return;
-      }
-      win.document.open();
-      win.document.write(html);
-      win.document.close();
+      let preview = document.getElementById('contract-preview-modal');
+   if (preview) preview.remove();
+   preview = document.createElement('div');
+   preview.id = 'contract-preview-modal';
+   preview.className = 'fixed inset-0 bg-slate-900/70 z-50 flex flex-col p-3 sm:p-6';
+   preview.innerHTML = `
+     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl mx-auto flex-1 flex flex-col overflow-hidden">
+       <div class="px-5 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+         <span class="font-semibold text-sm text-slate-900">Попередній перегляд договору</span>
+         <div class="flex items-center gap-2">
+           <button onclick="document.getElementById('contract-iframe').contentWindow.print()" class="px-4 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded-lg hover:bg-slate-800">🖨️ Друкувати / PDF</button>
+           <button onclick="document.getElementById('contract-preview-modal').remove()" class="px-3 py-1.5 text-xs font-medium text-slate-600 border border-slate-200 bg-white rounded-lg hover:bg-slate-100">Закрити</button>
+         </div>
+       </div>
+       <iframe id="contract-iframe" class="w-full flex-1 border-0 bg-slate-100"></iframe>
+     </div>
+   `;
+   document.body.appendChild(preview);
+   const iframe = document.getElementById('contract-iframe');
+   iframe.contentDocument.open();
+   iframe.contentDocument.write(html);
+   iframe.contentDocument.close();
     }
 
     // --- Parks Tab ---
