@@ -152,7 +152,7 @@
 
   <!-- Form Modal Container -->
   <div id="modal" class="fixed inset-0 modal-backdrop hidden items-center justify-center p-4 z-40">
-    <div id="modal-box" class="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-lg overflow-hidden max-h-[90vh] flex flex-col">
+    <div id="modal-box" class="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-xl overflow-hidden max-h-[90vh] flex flex-col">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
         <h3 id="modal-title" class="font-semibold text-slate-900">Додати запис</h3>
         <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600">
@@ -222,11 +222,17 @@
       const da = String(d.getDate()).padStart(2, '0');
       return `${yr}-${mo}-${da}`;
     };
+    const formatUaDate = (dateStr) => {
+      if (!dateStr) return '___.___.______';
+      const parts = dateStr.split('-');
+      return parts.length === 3 ? `${parts[2]}.${parts[1]}.${parts[0]}` : dateStr;
+    };
     const addDays = (d, days) => {
       const res = new Date(d);
       res.setDate(res.getDate() + days);
       return formatDate(res);
     };
+    const esc = (val) => String(val || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
     // --- Period & Filter State ---
     let dashPeriod = 'month';
@@ -243,7 +249,7 @@
     };
 
     let clientSearch = '';
-    let clientFilter = 'all'; // 'all' | 'active' | 'inactive' | 'no_bot' | 'blacklist'
+    let clientFilter = 'all';
 
     function getDateRange(period, customFrom, customTo) {
       const now = new Date();
@@ -260,6 +266,25 @@
 
     function filterTransactionsByRange(txs, from, to) {
       return txs.filter(t => t.date >= from && t.date <= to);
+    }
+
+    function getClientActiveDeposit(clientId) {
+      return state.rentals
+        .filter(r => r.client_id === clientId && r.status === 'active')
+        .reduce((sum, r) => sum + Number(r.deposit || 0), 0);
+    }
+
+    function getDepositBadge(rental) {
+      const dep = Number(rental.deposit || 0);
+      if (dep <= 0) return '<span class="text-xs text-slate-400">Без застави</span>';
+      if (rental.status === 'active' || rental.deposit_status === 'held') {
+        return `<span class="text-xs font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">Застава: ${dep.toLocaleString()} ₴</span>`;
+      }
+      if (rental.deposit_status === 'withheld') {
+        const withheld = Number(rental.deposit_withheld || 0);
+        return `<span class="text-xs font-medium text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">Утримано ${withheld.toLocaleString()} з ${dep.toLocaleString()} ₴</span>`;
+      }
+      return `<span class="text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">Повернуто (${dep.toLocaleString()} ₴)</span>`;
     }
 
     function showScreen(screenId) {
@@ -461,7 +486,7 @@
         actionBtn.onclick = () => openAddTransactionModal();
         renderFinance(container);
       } else if (currentTab === 'rentals') {
-        titleEl.textContent = 'Активні оренди';
+        titleEl.textContent = 'Оренди';
         actionBtn.classList.remove('hidden');
         actionText.textContent = 'Нова оренда';
         actionBtn.onclick = openAddRentalModal;
@@ -793,7 +818,7 @@
                 <th class="py-3.5 px-4">Клієнт</th>
                 <th class="py-3.5 px-4">Скутер</th>
                 <th class="py-3.5 px-4">Видача / Наст. оплата</th>
-                <th class="py-3.5 px-4">Сума</th>
+                <th class="py-3.5 px-4">Оплата / Застава</th>
                 <th class="py-3.5 px-4">Статус</th>
                 <th class="py-3.5 px-4 text-right">Дії</th>
               </tr>
@@ -817,13 +842,16 @@
                       <div>З: ${r.start_date}</div>
                       <div class="font-medium text-slate-900 mt-0.5">До: ${r.next_payment_date}</div>
                     </td>
-                    <td class="py-3.5 px-4 font-medium text-slate-900">${r.amount} ₴</td>
+                    <td class="py-3.5 px-4">
+                      <div class="font-medium text-slate-900">${Number(r.amount || 0).toLocaleString()} ₴</div>
+                      <div class="mt-1">${getDepositBadge(r)}</div>
+                    </td>
                     <td class="py-3.5 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-medium ${statusInfo.classes}">${statusInfo.label}</span></td>
                     <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
                       ${r.status === 'active' ? `
                         <button onclick="sendTgReminder('${r.id}')" title="Нагадати в Telegram" class="p-1.5 text-slate-500 hover:text-slate-900 rounded-md hover:bg-slate-100"><i data-lucide="send" class="w-4 h-4"></i></button>
                         <button onclick="extendPayment('${r.id}', '${r.next_payment_date}')" title="Оплачено (+7 днів)" class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-md"><i data-lucide="check-circle" class="w-4 h-4"></i></button>
-                        <button onclick="completeRental('${r.id}', '${r.scooter_id}')" title="Завершити оренду" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-md"><i data-lucide="log-out" class="w-4 h-4"></i></button>
+                        <button onclick="openCompleteRentalModal('${r.id}')" title="Завершити оренду" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-md"><i data-lucide="log-out" class="w-4 h-4"></i></button>
                       ` : '<span class="text-xs text-slate-400">Закрито</span>'}
                     </td>
                   </tr>
@@ -876,7 +904,7 @@
       `;
     }
 
-    // --- Clients Tab (Full CRM) ---
+    // --- Clients Tab ---
     function setClientFilter(f) {
       clientFilter = f;
       render();
@@ -897,7 +925,7 @@
         if (clientFilter === 'blacklist' && !c.is_blacklisted) return false;
 
         if (q) {
-          const hay = `${c.name || ''} ${c.phone || ''} ${c.backup_phone || ''} ${c.telegram || ''}`.toLowerCase();
+          const hay = `${c.name || ''} ${c.phone || ''} ${c.backup_phone || ''} ${c.telegram || ''} ${c.passport_number || ''} ${c.inn || ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -905,6 +933,12 @@
     }
 
     function renderClients(container) {
+      const totalCount = state.clients.length;
+      const activeCount = state.clients.filter(c => state.rentals.some(r => r.client_id === c.id && r.status === 'active')).length;
+      const inactiveCount = totalCount - activeCount;
+      const noBotCount = state.clients.filter(c => !c.tg_chat_id).length;
+      const blacklistCount = state.clients.filter(c => c.is_blacklisted).length;
+
       const filterBtn = (key, label) => `
         <button onclick="setClientFilter('${key}')" class="px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${clientFilter === key ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}">
           ${label}
@@ -915,14 +949,14 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
           <div class="relative w-full sm:w-72">
             <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
-            <input id="client-search-input" type="text" value="${clientSearch}" oninput="onClientSearchInput(this.value)" placeholder="Пошук: ПІБ, телефон, TG..." class="w-full pl-9 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-slate-400">
+            <input id="client-search-input" type="text" value="${esc(clientSearch)}" oninput="onClientSearchInput(this.value)" placeholder="Пошук: ПІБ, телефон, TG, ІПН..." class="w-full pl-9 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-slate-400">
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
-            ${filterBtn('all', `Усі (${state.clients.length})`)}
-            ${filterBtn('active', 'В оренді')}
-            ${filterBtn('inactive', 'Без оренди')}
-            ${filterBtn('no_bot', 'Без бота')}
-            ${filterBtn('blacklist', 'Чорний список')}
+            ${filterBtn('all', `Усі (${totalCount})`)}
+            ${filterBtn('active', `В оренді (${activeCount})`)}
+            ${filterBtn('inactive', `Без оренди (${inactiveCount})`)}
+            ${filterBtn('no_bot', `Без бота (${noBotCount})`)}
+            ${filterBtn('blacklist', `Чорний список (${blacklistCount})`)}
           </div>
         </div>
 
@@ -949,7 +983,7 @@
               <th class="py-3.5 px-4">Контакти</th>
               <th class="py-3.5 px-4">Статус</th>
               <th class="py-3.5 px-4">Telegram-бот</th>
-              <th class="py-3.5 px-4">Застава</th>
+              <th class="py-3.5 px-4">Активна застава</th>
               <th class="py-3.5 px-4 text-right">Дії</th>
             </tr>
           </thead>
@@ -958,6 +992,7 @@
               const activeRental = state.rentals.find(r => r.client_id === c.id && r.status === 'active');
               const scooter = activeRental ? state.scooters.find(s => s.id === activeRental.scooter_id) : null;
               const docsCount = Array.isArray(c.doc_urls) ? c.doc_urls.length : 0;
+              const activeDep = getClientActiveDeposit(c.id);
 
               let statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600">Без оренди</span>`;
               if (c.is_blacklisted) {
@@ -976,17 +1011,17 @@
                     <div class="flex items-center gap-3">
                       ${avatarHtml}
                       <div>
-                        <button onclick="openClientProfileModal('${c.id}')" class="font-medium text-slate-900 hover:text-blue-600 text-left block">${c.name}</button>
+                        <button onclick="openClientProfileModal('${c.id}')" class="font-medium text-slate-900 hover:text-blue-600 text-left block">${esc(c.name)}</button>
                         <div class="text-xs text-slate-400 flex items-center gap-2">
-                          <span>${c.note || '—'}</span>
+                          <span>${esc(c.note || '—')}</span>
                           ${docsCount > 0 ? `<span class="text-slate-500 font-medium">📎 ${docsCount} док.</span>` : ''}
                         </div>
                       </div>
                     </div>
                   </td>
                   <td class="py-3.5 px-4 text-xs">
-                    <div class="text-slate-800 font-medium">${c.phone}</div>
-                    <div class="text-slate-400 font-mono">${c.telegram || '—'}</div>
+                    <div class="text-slate-800 font-medium">${esc(c.phone)}</div>
+                    <div class="text-slate-400 font-mono">${esc(c.telegram || '—')}</div>
                   </td>
                   <td class="py-3.5 px-4">${statusBadge}</td>
                   <td class="py-3.5 px-4">
@@ -994,8 +1029,9 @@
                       ? '<span class="text-xs font-medium text-emerald-600 flex items-center gap-1">● Підключено</span>'
                       : '<span class="text-xs text-slate-400">○ Не підключено</span>'}
                   </td>
-                  <td class="py-3.5 px-4 font-medium text-slate-900">${Number(c.deposit || 0).toLocaleString()} ₴</td>
+                  <td class="py-3.5 px-4 font-medium ${activeDep > 0 ? 'text-slate-900' : 'text-slate-400'}">${activeDep.toLocaleString()} ₴</td>
                   <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
+                    <button onclick="openContractModal('${c.id}')" title="Сформувати договір" class="p-1.5 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-md"><i data-lucide="file-text" class="w-4 h-4"></i></button>
                     <button onclick="openClientProfileModal('${c.id}')" title="Картка клієнта" class="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-md"><i data-lucide="id-card" class="w-4 h-4"></i></button>
                     <button onclick="copyBotLink('${c.id}')" title="Скопіювати посилання для бота" class="p-1.5 ${c.tg_chat_id ? 'text-emerald-600 hover:bg-emerald-50' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'} rounded-md"><i data-lucide="bot" class="w-4 h-4"></i></button>
                     <button onclick="openClientFormModal('${c.id}')" title="Редагувати" class="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md"><i data-lucide="pencil" class="w-4 h-4"></i></button>
@@ -1018,6 +1054,7 @@
       const clientRentals = state.rentals.filter(r => r.client_id === c.id);
       const clientTxs = state.transactions.filter(t => t.client_id === c.id);
       const totalPaid = clientTxs.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount || 0), 0);
+      const activeDep = getClientActiveDeposit(c.id);
       const docs = Array.isArray(c.doc_urls) ? c.doc_urls : [];
 
       const avatarHtml = c.photo_url
@@ -1028,31 +1065,42 @@
         ${c.is_blacklisted ? `
           <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
             <div class="font-semibold">⛔ Клієнт у чорному списку</div>
-            <div class="mt-0.5">${c.blacklist_reason || 'Причина не вказана'}</div>
+            <div class="mt-0.5">${esc(c.blacklist_reason || 'Причина не вказана')}</div>
           </div>
         ` : ''}
 
-        <div class="flex items-start justify-between gap-4">
+        <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="flex items-center gap-4">
             ${avatarHtml}
             <div>
-              <h4 class="text-lg font-bold text-slate-900">${c.name}</h4>
-              <p class="text-xs text-slate-500 mt-0.5">${c.phone} ${c.telegram ? '• ' + c.telegram : ''}</p>
+              <h4 class="text-lg font-bold text-slate-900">${esc(c.name)}</h4>
+              <p class="text-xs text-slate-500 mt-0.5">${esc(c.phone)} ${c.telegram ? '• ' + esc(c.telegram) : ''}</p>
               <div class="flex flex-wrap gap-2 mt-2">
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">Застава: ${Number(c.deposit || 0).toLocaleString()} ₴</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">Активна застава: ${activeDep.toLocaleString()} ₴</span>
                 <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">Всього оплатив: ${totalPaid.toLocaleString()} ₴</span>
               </div>
             </div>
           </div>
-          <button onclick="closeProfileModal(); openClientFormModal('${c.id}')" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 hover:bg-slate-50 flex items-center gap-1.5">
-            <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Редагувати
-          </button>
+          <div class="flex items-center gap-2">
+            <button onclick="closeProfileModal(); openContractModal('${c.id}')" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 text-white hover:bg-slate-800 flex items-center gap-1.5">
+              <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Договір
+            </button>
+            <button onclick="closeProfileModal(); openClientFormModal('${c.id}')" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 hover:bg-slate-50 flex items-center gap-1.5">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Редагувати
+            </button>
+          </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-50 p-4 rounded-xl border border-slate-100">
-          <div><span class="text-slate-400">Запасний телефон:</span> <div class="font-medium text-slate-800 mt-0.5">${c.backup_phone || '—'}</div></div>
-          <div><span class="text-slate-400">Адреса проживання:</span> <div class="font-medium text-slate-800 mt-0.5">${c.address || '—'}</div></div>
-          <div class="sm:col-span-2"><span class="text-slate-400">Примітка:</span> <div class="font-medium text-slate-800 mt-0.5">${c.note || '—'}</div></div>
+          <div><span class="text-slate-400">Дата народження:</span> <div class="font-medium text-slate-800 mt-0.5">${c.birth_date ? formatUaDate(c.birth_date) : '—'}</div></div>
+          <div><span class="text-slate-400">Місце народження:</span> <div class="font-medium text-slate-800 mt-0.5">${esc(c.birth_place || '—')}</div></div>
+          <div><span class="text-slate-400">Паспорт / ID-картка:</span> <div class="font-medium text-slate-800 mt-0.5">${esc(c.passport_number || '—')}</div></div>
+          <div><span class="text-slate-400">Ким і коли виданий:</span> <div class="font-medium text-slate-800 mt-0.5">${esc(c.passport_issued || '—')}</div></div>
+          <div><span class="text-slate-400">ІПН (РНОКПП):</span> <div class="font-medium text-slate-800 mt-0.5 font-mono">${esc(c.inn || '—')}</div></div>
+          <div><span class="text-slate-400">Запасний телефон:</span> <div class="font-medium text-slate-800 mt-0.5">${esc(c.backup_phone || '—')}</div></div>
+          <div class="sm:col-span-2"><span class="text-slate-400">Адреса реєстрації (прописки):</span> <div class="font-medium text-slate-800 mt-0.5">${esc(c.registration_address || '—')}</div></div>
+          <div class="sm:col-span-2"><span class="text-slate-400">Фактичне місце проживання:</span> <div class="font-medium text-slate-800 mt-0.5">${esc(c.address || '—')}</div></div>
+          <div class="sm:col-span-2"><span class="text-slate-400">Примітка:</span> <div class="font-medium text-slate-800 mt-0.5">${esc(c.note || '—')}</div></div>
         </div>
 
         <!-- Documents Gallery -->
@@ -1083,10 +1131,11 @@
                 const sc = state.scooters.find(s => s.id === r.scooter_id);
                 const st = getRentalStatusInfo(r);
                 return `
-                  <div class="p-3 flex items-center justify-between">
+                  <div class="p-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <span class="font-semibold text-slate-800">${sc?.code || '—'} (${sc?.model || ''})</span>
                       <span class="text-slate-400 ml-2">з ${r.start_date}</span>
+                      <div class="mt-1">${getDepositBadge(r)} ${r.deposit_note ? `<span class="text-slate-400 ml-1">(${esc(r.deposit_note)})</span>` : ''}</div>
                     </div>
                     <span class="px-2 py-0.5 rounded-full font-medium ${st.classes}">${st.label}</span>
                   </div>
@@ -1106,7 +1155,7 @@
                   <div>
                     <span class="text-slate-400 mr-2">${t.date}</span>
                     <span class="font-medium text-slate-800">${t.category}</span>
-                    ${t.comment ? `<span class="text-slate-400 ml-1">— ${t.comment}</span>` : ''}
+                    ${t.comment ? `<span class="text-slate-400 ml-1">— ${esc(t.comment)}</span>` : ''}
                   </div>
                   <span class="font-semibold ${t.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}">
                     ${t.type === 'income' ? '+' : '-'}${Number(t.amount).toLocaleString()} ₴
@@ -1139,6 +1188,203 @@
       showToast('Фото видалено');
       await loadAllData();
       openClientProfileModal(clientId);
+    }
+
+    // --- Contract Generator ---
+    function onContractScooterChange(scooterId) {
+      const sc = state.scooters.find(s => s.id === scooterId);
+      const amtInput = document.getElementById('contract-amount-input');
+      if (sc && amtInput) {
+        amtInput.value = sc.rate_week || sc.rate_day || 1900;
+      }
+    }
+
+    function openContractModal(clientId) {
+      const c = state.clients.find(x => x.id === clientId);
+      if (!c) return;
+
+      const activeRental = state.rentals.find(r => r.client_id === c.id && r.status === 'active');
+      const defaultScooterId = activeRental?.scooter_id || state.scooters[0]?.id || '';
+      const defaultScooter = state.scooters.find(s => s.id === defaultScooterId);
+      const defaultStart = activeRental?.start_date || formatDate(new Date());
+      const defaultEnd = activeRental?.next_payment_date || addDays(new Date(), 7);
+      const defaultAmount = activeRental?.amount || defaultScooter?.rate_week || 1900;
+      const defaultDeposit = activeRental?.deposit ?? 2000;
+
+      openModal(`Договір оренди — ${c.name}`, `
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Оберіть скутер</label>
+          <select name="scooter_id" onchange="onContractScooterChange(this.value)" class="${inputClass}">
+            <option value="">— Без скутера (заповнити вручну) —</option>
+            ${state.scooters.map(s => `<option value="${s.id}" ${s.id === defaultScooterId ? 'selected' : ''}>${s.code} — ${s.model} (${s.rate_week} ₴/тиж)</option>`).join('')}
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Початок оренди</label>
+            <input name="start_date" type="date" required value="${defaultStart}" class="${inputClass}">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Кінець оренди</label>
+            <input name="end_date" type="date" required value="${defaultEnd}" class="${inputClass}">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Сума оплати (₴)</label>
+            <input id="contract-amount-input" name="amount" type="number" required value="${defaultAmount}" class="${inputClass}">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Сума застави (₴)</label>
+            <input name="deposit" type="number" required value="${defaultDeposit}" class="${inputClass}">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Місто укладення договору</label>
+          <input name="city" value="м. Львів" placeholder="м. Львів" class="${inputClass}">
+        </div>
+      `, async (fd) => {
+        const sc = state.scooters.find(s => s.id === fd.get('scooter_id')) || null;
+        generateContractPrintView({
+          client: c,
+          scooter: sc,
+          startDate: fd.get('start_date'),
+          endDate: fd.get('end_date'),
+          amount: Number(fd.get('amount') || 0),
+          deposit: Number(fd.get('deposit') || 0),
+          city: fd.get('city') || 'м. _______________'
+        });
+      }, 'Сформувати договір');
+    }
+
+    function generateContractPrintView({ client, scooter, startDate, endDate, amount, deposit, city }) {
+      const parkName = currentPark?.name || 'Парк оренди електроскутерів';
+      const blank = '__________________________';
+      const v = (val) => (val && String(val).trim()) ? esc(val) : blank;
+      const contractNum = `${formatDate(new Date()).replace(/-/g, '')}-${String(Math.floor(100 + Math.random() * 900))}`;
+
+      const html = `<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <title>Договір оренди № ${contractNum} — ${esc(client.name)}</title>
+  <style>
+    @page { size: A4; margin: 18mm 18mm 18mm 20mm; }
+    body { font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.4; color: #111; margin: 0; padding: 20px; background: #f1f5f9; }
+    .sheet { max-width: 210mm; margin: 0 auto; background: #fff; padding: 20mm; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+    .toolbar { max-width: 210mm; margin: 0 auto 14px; display: flex; justify-content: flex-end; gap: 10px; font-family: Inter, sans-serif; }
+    .btn { padding: 8px 16px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font-size: 13px; font-weight: 600; }
+    .btn-primary { background: #0f172a; color: #fff; border-color: #0f172a; }
+    h1 { text-align: center; font-size: 14pt; margin: 0 0 4px; text-transform: uppercase; }
+    h2 { font-size: 12pt; margin: 14px 0 6px; text-transform: uppercase; }
+    .meta { display: flex; justify-content: space-between; margin: 10px 0 16px; font-weight: bold; }
+    p { margin: 5px 0; text-align: justify; }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 11pt; }
+    th, td { border: 1px solid #333; padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { background: #f8fafc; }
+    .sigs { width: 100%; border: none; margin-top: 20px; }
+    .sigs td { border: none; width: 50%; padding: 6px 10px 6px 0; vertical-align: top; }
+    .page-break { page-break-before: always; margin-top: 26px; padding-top: 20px; border-top: 2px dashed #cbd5e1; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .sheet { box-shadow: none; padding: 0; max-width: 100%; }
+      .toolbar { display: none; }
+      .page-break { border-top: none; padding-top: 0; margin-top: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button class="btn" onclick="window.close()">Закрити</button>
+    <button class="btn btn-primary" onclick="window.print()">🖨️ Друкувати / Зберегти PDF</button>
+  </div>
+
+  <div class="sheet">
+    <h1>Договір оренди електроскутера № ${contractNum}</h1>
+    <div class="meta">
+      <span>${esc(city)}</span>
+      <span>«${formatUaDate(startDate)}»</span>
+    </div>
+
+    <p><b>Орендодавець:</b> ${esc(parkName)}, в особі представника ______________________________, з однієї сторони, та</p>
+    <p><b>Орендар:</b> <b>${v(client.name)}</b>, дата народження: ${formatUaDate(client.birth_date)}, місце народження: ${v(client.birth_place)}, паспорт / ID-картка № ${v(client.passport_number)}, виданий: ${v(client.passport_issued)}, РНОКПП (ІПН): ${v(client.inn)}, адреса реєстрації: ${v(client.registration_address)}, фактичне місце проживання: ${v(client.address)}, тел.: ${v(client.phone)}, з іншої сторони, уклали цей Договір про наступне:</p>
+
+    <h2>1. Предмет договору</h2>
+    <p>1.1. Орендодавець передає, а Орендар приймає у тимчасове платне користування (оренду) електроскутер у справному технічному стані:</p>
+    <table>
+      <tr><th>Модель</th><th>Номер / VIN</th><th>Акумулятор</th><th>Період оренди</th></tr>
+      <tr>
+        <td><b>${scooter ? esc(scooter.model) : blank}</b></td>
+        <td><b>${scooter ? esc(scooter.code) : blank}</b></td>
+        <td>${scooter && scooter.battery ? esc(scooter.battery) : '—'}</td>
+        <td>з ${formatUaDate(startDate)} по ${formatUaDate(endDate)}</td>
+      </tr>
+    </table>
+
+    <h2>2. Строк оренди, оплата та застава</h2>
+    <p>2.1. Строк дії оренди: з <b>${formatUaDate(startDate)}</b> по <b>${formatUaDate(endDate)}</b> включно (з можливістю продовження за погодженням Сторін).</p>
+    <p>2.2. Вартість оренди становить <b>${amount.toLocaleString()} грн</b>. Оплата здійснюється передоплатою за обраний період.</p>
+    <p>2.3. При отриманні транспортного засобу Орендар вносить гарантійну заставу у розмірі <b>${deposit.toLocaleString()} грн</b>. Застава повертається Орендарю в повному обсязі при поверненні електроскутера без пошкоджень та заборгованості по оренді. У разі пошкодження майна, втрати комплектуючих або прострочення оплати Орендодавець має право утримати відповідну суму із застави.</p>
+
+    <h2>3. Обов’язки та відповідальність Орендаря</h2>
+    <p>3.1. Орендар зобов’язується дбайливо експлуатувати електроскутер, дотримуватися Правил дорожнього руху України, не передавати керування третім особам та не використовувати транспорт у стані алкогольного чи наркотичного сп’яніння.</p>
+    <p>3.2. Орендар несе повну матеріальну відповідальність за збереження електроскутера, акумуляторної батареї та зарядного пристрою з моменту підписання Акту приймання-передачі до моменту повернення Орендодавцю.</p>
+    <p>3.3. У разі викрадення, ДТП або технічної несправності Орендар зобов’язаний негайно повідомити Орендодавця.</p>
+
+    <h2>4. Реквізити та підписи сторін</h2>
+    <table class="sigs">
+      <tr>
+        <td>
+          <b>ОРЕНДОДАВЕЦЬ:</b><br>
+          ${esc(parkName)}<br><br>
+          Підпис: ___________________
+        </td>
+        <td>
+          <b>ОРЕНДАР:</b><br>
+          ${v(client.name)}<br>
+          Паспорт / ID: ${v(client.passport_number)}<br>
+          ІПН: ${v(client.inn)}<br>
+          Тел.: ${v(client.phone)}<br>
+          Запасний тел.: ${esc(client.backup_phone || '—')}<br><br>
+          Підпис: ___________________
+        </td>
+      </tr>
+    </table>
+
+    <div class="page-break">
+      <h1>Акт приймання-передачі електроскутера</h1>
+      <div class="meta">
+        <span>До Договору № ${contractNum}</span>
+        <span>«${formatUaDate(startDate)}»</span>
+      </div>
+      <p>Орендодавець <b>${esc(parkName)}</b> передав, а Орендар <b>${v(client.name)}</b> прийняв в оренду наступне майно у технічно справному стані:</p>
+      <table>
+        <tr><th>Найменування</th><th>Ідентифікатор / Серійний №</th><th>Примітка про стан</th></tr>
+        <tr><td>Електроскутер ${scooter ? esc(scooter.model) : blank}</td><td>${scooter ? esc(scooter.code) : blank}</td><td>Справний</td></tr>
+        <tr><td>Акумуляторна батарея</td><td>${scooter && scooter.battery ? esc(scooter.battery) : 'В комплекті'}</td><td>Справна</td></tr>
+        <tr><td>Зарядний пристрій + ключі</td><td>1 комплект</td><td>В наявності</td></tr>
+      </table>
+      <p><b>Сума отриманої застави:</b> ${deposit.toLocaleString()} грн. <b>Оплата за оренду:</b> ${amount.toLocaleString()} грн.</p>
+      <p>Претензій до зовнішнього вигляду та технічного стану Орендар не має.</p>
+      <table class="sigs">
+        <tr>
+          <td><b>Передав (Орендодавець):</b><br><br>___________________</td>
+          <td><b>Прийняв (Орендар):</b><br><br>___________________ / ${v(client.name)} /</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+</body>
+</html>`;
+
+      const win = window.open('', '_blank');
+      if (!win) {
+        showToast('Браузер заблокував нове вікно — дозвольте спливаючі вікна');
+        return;
+      }
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
     }
 
     // --- Parks Tab ---
@@ -1231,12 +1477,76 @@
       await loadAllData();
     }
 
-    async function completeRental(rentalId, scooterId) {
-      if (!confirm('Завершити оренду та повернути скутер у вільні?')) return;
-      await db.from('rentals').update({ status: 'completed' }).eq('id', rentalId);
-      if (scooterId) await db.from('scooters').update({ status: 'free' }).eq('id', scooterId);
-      showToast('Оренду завершено');
-      await loadAllData();
+    function toggleWithholdFields(action) {
+      const box = document.getElementById('withhold-fields');
+      if (box) box.classList.toggle('hidden', action !== 'withheld');
+    }
+
+    function openCompleteRentalModal(rentalId) {
+      const r = state.rentals.find(x => x.id === rentalId);
+      if (!r) return;
+      const client = state.clients.find(c => c.id === r.client_id);
+      const scooter = state.scooters.find(s => s.id === r.scooter_id);
+      const dep = Number(r.deposit || 0);
+
+      openModal('Завершити оренду', `
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+          <div><span class="text-slate-400">Клієнт:</span> <b class="text-slate-900">${esc(client?.name || '—')}</b></div>
+          <div><span class="text-slate-400">Скутер:</span> <b class="text-slate-900">${esc(scooter?.code || '—')} (${esc(scooter?.model || '')})</b></div>
+          <div><span class="text-slate-400">Застава за цією орендою:</span> <b class="text-slate-900">${dep.toLocaleString()} ₴</b></div>
+        </div>
+
+        ${dep > 0 ? `
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Що робимо із заставою?</label>
+            <select name="deposit_status" onchange="toggleWithholdFields(this.value)" class="${inputClass}">
+              <option value="returned">🟢 Повернути повністю (${dep.toLocaleString()} ₴)</option>
+              <option value="withheld">🔴 Утримати частково або повністю</option>
+            </select>
+          </div>
+          <div id="withhold-fields" class="hidden space-y-3 p-3.5 rounded-xl bg-rose-50/60 border border-rose-200">
+            <div>
+              <label class="block text-xs font-medium text-rose-800 mb-1">Сума утримання (₴)</label>
+              <input name="deposit_withheld" type="number" min="0" max="${dep}" value="${dep}" class="${inputClass} bg-white">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-rose-800 mb-1">Причина (запишеться у «Фінанси» як компенсація)</label>
+              <input name="deposit_note" placeholder="Напр.: Пошкоджений пластик / борг за оренду" class="${inputClass} bg-white">
+            </div>
+          </div>
+        ` : `<input type="hidden" name="deposit_status" value="returned">`}
+      `, async (fd) => {
+        const depStatus = fd.get('deposit_status') || 'returned';
+        const withheld = depStatus === 'withheld' ? Number(fd.get('deposit_withheld') || 0) : 0;
+        const depNote = fd.get('deposit_note') || null;
+
+        await db.from('rentals').update({
+          status: 'completed',
+          deposit_status: depStatus,
+          deposit_withheld: withheld,
+          deposit_note: depNote
+        }).eq('id', r.id);
+
+        if (r.scooter_id) {
+          await db.from('scooters').update({ status: 'free' }).eq('id', r.scooter_id);
+        }
+
+        if (depStatus === 'withheld' && withheld > 0) {
+          await db.from('transactions').insert({
+            date: formatDate(new Date()),
+            type: 'income',
+            category: 'Штраф / Компенсація',
+            amount: withheld,
+            client_id: r.client_id,
+            scooter_id: r.scooter_id,
+            rental_id: r.id,
+            comment: `Утримано із застави (${scooter?.code || 'скутер'})${depNote ? ': ' + depNote : ''}`
+          });
+        }
+
+        showToast(withheld > 0 ? `Оренду закрито, утримано ${withheld} ₴ у фінанси` : 'Оренду завершено, заставу повернуто');
+        await loadAllData();
+      }, 'Завершити оренду');
     }
 
     async function toggleScooterRepair(id, currentStatus) {
@@ -1260,20 +1570,20 @@
     }
 
     // --- Modals ---
-    function openModal(title, formHtml, onSubmit) {
+    function openModal(title, formHtml, onSubmit, submitText = 'Зберегти') {
       document.getElementById('modal-title').textContent = title;
       const form = document.getElementById('modal-form');
       form.innerHTML = formHtml + `
         <div class="pt-2 flex justify-end gap-2">
           <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Скасувати</button>
-          <button type="submit" id="modal-submit-btn" class="px-4 py-2 text-sm font-medium bg-slate-900 hover:bg-slate-800 text-white rounded-lg">Зберегти</button>
+          <button type="submit" id="modal-submit-btn" class="px-4 py-2 text-sm font-medium bg-slate-900 hover:bg-slate-800 text-white rounded-lg">${submitText}</button>
         </div>
       `;
       form.onsubmit = async (e) => {
         e.preventDefault();
         const btn = document.getElementById('modal-submit-btn');
         btn.disabled = true;
-        btn.textContent = 'Збереження...';
+        btn.textContent = 'Обробка...';
         await onSubmit(new FormData(form), form);
         closeModal();
       };
@@ -1366,39 +1676,67 @@
 
       openModal(isEdit ? 'Редагувати клієнта' : 'Додати клієнта', `
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">ПІБ</label>
-          <input name="name" required value="${c?.name || ''}" placeholder="Іван Петренко" class="${inputClass}">
+          <label class="block text-xs font-medium text-slate-600 mb-1">ПІБ *</label>
+          <input name="name" required value="${esc(c?.name)}" placeholder="Іван Петренко" class="${inputClass}">
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Телефон</label>
-            <input name="phone" required value="${c?.phone || ''}" placeholder="+380..." class="${inputClass}">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Телефон *</label>
+            <input name="phone" required value="${esc(c?.phone)}" placeholder="+380..." class="${inputClass}">
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">Запасний телефон</label>
-            <input name="backup_phone" value="${c?.backup_phone || ''}" placeholder="Родич / друг" class="${inputClass}">
+            <input name="backup_phone" value="${esc(c?.backup_phone)}" placeholder="Родич / друг" class="${inputClass}">
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">Telegram</label>
-            <input name="telegram" value="${c?.telegram || ''}" placeholder="@username" class="${inputClass}">
+            <input name="telegram" value="${esc(c?.telegram)}" placeholder="@username" class="${inputClass}">
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Застава (₴)</label>
-            <input name="deposit" type="number" value="${c?.deposit ?? 2000}" class="${inputClass}">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Примітка</label>
+            <input name="note" value="${esc(c?.note)}" placeholder="Кур'єр Glovo / Bolt" class="${inputClass}">
           </div>
         </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Адреса проживання</label>
-          <input name="address" value="${c?.address || ''}" placeholder="вул. ..." class="${inputClass}">
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Примітка</label>
-          <input name="note" value="${c?.note || ''}" placeholder="Кур'єр Glovo / Bolt" class="${inputClass}">
+
+        <div class="pt-2 border-t border-slate-100">
+          <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2.5">Дані для договору</p>
+          <div class="grid grid-cols-2 gap-3 mb-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Дата народження</label>
+              <input name="birth_date" type="date" value="${c?.birth_date || ''}" class="${inputClass}">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Місце народження</label>
+              <input name="birth_place" value="${esc(c?.birth_place)}" placeholder="м. Львів" class="${inputClass}">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3 mb-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Паспорт / ID-картка</label>
+              <input name="passport_number" value="${esc(c?.passport_number)}" placeholder="001234567 або КС 123456" class="${inputClass}">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">ІПН (РНОКПП)</label>
+              <input name="inn" value="${esc(c?.inn)}" placeholder="10 цифр" class="${inputClass}">
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Ким і коли виданий паспорт</label>
+            <input name="passport_issued" value="${esc(c?.passport_issued)}" placeholder="Орган 4612, 15.04.2021" class="${inputClass}">
+          </div>
+          <div class="mb-3">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Адреса реєстрації (прописки)</label>
+            <input name="registration_address" value="${esc(c?.registration_address)}" placeholder="м. ..., вул. ..." class="${inputClass}">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Фактичне місце проживання</label>
+            <input name="address" value="${esc(c?.address)}" placeholder="Якщо відрізняється від прописки" class="${inputClass}">
+          </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">Фото клієнта</label>
             <input id="client-photo-input" type="file" accept="image/*" class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200">
@@ -1414,7 +1752,7 @@
             <input type="checkbox" name="is_blacklisted" ${c?.is_blacklisted ? 'checked' : ''} class="rounded border-rose-300 text-rose-600">
             Додати в чорний список (заборонити оренду)
           </label>
-          <input name="blacklist_reason" value="${c?.blacklist_reason || ''}" placeholder="Причина блокування (борг, поломка...)" class="w-full px-2.5 py-1.5 text-xs bg-white border border-rose-200 rounded-md focus:outline-none">
+          <input name="blacklist_reason" value="${esc(c?.blacklist_reason)}" placeholder="Причина блокування (борг, поломка...)" class="w-full px-2.5 py-1.5 text-xs bg-white border border-rose-200 rounded-md focus:outline-none">
         </div>
       `, async (fd) => {
         let photoUrl = c?.photo_url || null;
@@ -1440,9 +1778,14 @@
           phone: fd.get('phone'),
           backup_phone: fd.get('backup_phone') || null,
           telegram: fd.get('telegram') || null,
-          address: fd.get('address') || null,
-          deposit: Number(fd.get('deposit') || 0),
           note: fd.get('note') || null,
+          birth_date: fd.get('birth_date') || null,
+          birth_place: fd.get('birth_place') || null,
+          passport_number: fd.get('passport_number') || null,
+          passport_issued: fd.get('passport_issued') || null,
+          inn: fd.get('inn') || null,
+          registration_address: fd.get('registration_address') || null,
+          address: fd.get('address') || null,
           is_blacklisted: fd.get('is_blacklisted') === 'on',
           blacklist_reason: fd.get('blacklist_reason') || null,
           photo_url: photoUrl,
@@ -1486,16 +1829,24 @@
       });
     }
 
+    function onRentalScooterChange(scooterId) {
+      const sc = state.scooters.find(s => s.id === scooterId);
+      const amt = document.getElementById('rental-amount-input');
+      if (sc && amt) amt.value = sc.rate_week || 1900;
+    }
+
     function openAddRentalModal() {
       const freeScooters = state.scooters.filter(s => s.status === 'free');
       const allowedClients = state.clients.filter(c => !c.is_blacklisted);
       if (freeScooters.length === 0) return showToast('Немає вільних скутерів для видачі');
       if (allowedClients.length === 0) return showToast('Немає доступних клієнтів (або всі в чорному списку)');
 
+      const firstRate = freeScooters[0]?.rate_week || 1900;
+
       openModal('Оформити оренду', `
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">Скутер</label>
-          <select name="scooter_id" class="${inputClass}">
+          <select name="scooter_id" onchange="onRentalScooterChange(this.value)" class="${inputClass}">
             ${freeScooters.map(s => `<option value="${s.id}">${s.code} — ${s.model} (${s.rate_week} ₴/тиж)</option>`).join('')}
           </select>
         </div>
@@ -1505,9 +1856,19 @@
             ${allowedClients.map(c => `<option value="${c.id}">${c.name} (${c.phone})</option>`).join('')}
           </select>
         </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">Дата наступної оплати</label><input name="next_payment_date" type="date" required value="${addDays(today, 7)}" class="${inputClass}"></div>
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">Сума оплати (₴)</label><input name="amount" type="number" required value="1900" class="${inputClass}"></div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Наст. оплата</label>
+            <input name="next_payment_date" type="date" required value="${addDays(today, 7)}" class="${inputClass}">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Оплата (₴)</label>
+            <input id="rental-amount-input" name="amount" type="number" required value="${firstRate}" class="${inputClass}">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Застава (₴)</label>
+            <input name="deposit" type="number" required value="2000" class="${inputClass}">
+          </div>
         </div>
       `, async (fd) => {
         const scooterId = fd.get('scooter_id');
@@ -1518,6 +1879,8 @@
           start_date: formatDate(new Date()),
           next_payment_date: fd.get('next_payment_date'),
           amount: Number(fd.get('amount')),
+          deposit: Number(fd.get('deposit') || 0),
+          deposit_status: 'held',
           status: 'active'
         });
         if (error) return showToast('Помилка оформлення оренди');
