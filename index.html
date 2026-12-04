@@ -845,6 +845,7 @@
                   const scooter = state.scooters.find(s => s.id === t.scooter_id);
                   const client = state.clients.find(c => c.id === t.client_id);
                   const isInc = t.type === 'income';
+                  const amtNum = Number(t.amount || 0);
                   const badgeClass = isInc
                     ? (t.category === 'Майстерня (ремонт)' || t.category === 'Продаж запчастин' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200')
                     : 'bg-rose-50 text-rose-700 border-rose-200';
@@ -858,8 +859,8 @@
                         ${scooter ? `<div class="font-medium text-slate-800">${esc(scooter.code)} (${esc(scooter.model)})</div>` : ''}
                         ${client ? `<div class="text-slate-500">${esc(client.name)}</div>` : (!scooter ? '—' : '')}
                       </td>
-                      <td class="py-3.5 px-4 text-right font-semibold whitespace-nowrap ${isInc ? 'text-emerald-600' : 'text-rose-600'}">
-                        ${isInc ? '+' : '-'}${Number(t.amount).toLocaleString()} ₴
+                      <td class="py-3.5 px-4 text-right font-semibold whitespace-nowrap ${amtNum === 0 ? 'text-slate-500' : (isInc ? 'text-emerald-600' : 'text-rose-600')}">
+                        ${amtNum === 0 ? '0 ₴' : `${isInc ? '+' : '-'}${amtNum.toLocaleString()} ₴`}
                       </td>
                       <td class="py-3.5 px-4 text-right">
                         <button onclick="deleteRow('transactions', '${t.id}')" title="Видалити" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50">
@@ -1193,14 +1194,18 @@
       render();
     }
 
+    function isLowStockPart(p) {
+      const qty = Number(p.quantity || 0);
+      return qty >= 1 && qty <= 5;
+    }
+
     function getFilteredParts() {
       const q = partSearch.trim().toLowerCase();
       return state.parts.filter(p => {
         const qty = Number(p.quantity || 0);
-        const minQty = Number(p.min_quantity ?? 2);
 
         if (partCategoryFilter !== 'all' && (p.category || 'Інше') !== partCategoryFilter) return false;
-        if (partStockFilter === 'low' && qty > minQty) return false;
+        if (partStockFilter === 'low' && !isLowStockPart(p)) return false;
         if (partStockFilter === 'out' && qty > 0) return false;
 
         if (q) {
@@ -1216,8 +1221,7 @@
       const totalUnits = state.parts.reduce((s, p) => s + Number(p.quantity || 0), 0);
       const totalPurchaseValue = state.parts.reduce((s, p) => s + (Number(p.quantity || 0) * Number(p.purchase_price || 0)), 0);
       const totalSaleValue = state.parts.reduce((s, p) => s + (Number(p.quantity || 0) * Number(p.sale_price || 0)), 0);
-      const potentialMargin = totalSaleValue - totalPurchaseValue;
-      const lowStockCount = state.parts.filter(p => Number(p.quantity || 0) <= Number(p.min_quantity ?? 2)).length;
+      const lowStockCount = state.parts.filter(p => isLowStockPart(p)).length;
 
       const stockBtn = (key, label) => `
         <button onclick="setPartStockFilter('${key}')" class="px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${partStockFilter === key ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}">
@@ -1240,12 +1244,12 @@
           <div class="bg-white p-5 rounded-xl border border-slate-200">
             <p class="text-xs font-medium text-slate-500 uppercase">Оцінка в продажу</p>
             <p class="text-2xl font-bold text-emerald-600 mt-1">${totalSaleValue.toLocaleString()} ₴</p>
-            <p class="text-xs text-slate-500 mt-1">Потенційна маржа: <b>+${potentialMargin.toLocaleString()} ₴</b></p>
+            <p class="text-xs text-slate-400 mt-1">За цінами продажу</p>
           </div>
           <div class="bg-white p-5 rounded-xl border border-slate-200">
             <p class="text-xs font-medium text-slate-500 uppercase">Потребують докупки</p>
-            <p class="text-2xl font-bold ${lowStockCount > 0 ? 'text-amber-600' : 'text-slate-900'} mt-1">${lowStockCount}</p>
-            <p class="text-xs text-slate-400 mt-1">Залишок ≤ мінімального</p>
+            <p class="text-2xl font-bold ${lowStockCount > 0 ? 'text-rose-600' : 'text-slate-900'} mt-1">${lowStockCount}</p>
+            <p class="text-xs text-slate-400 mt-1">Залишок від 1 до 5 шт.</p>
           </div>
         </div>
 
@@ -1262,7 +1266,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             ${stockBtn('all', `Усі (${totalItems})`)}
-            ${stockBtn('low', `Закінчуються (${lowStockCount})`)}
+            ${stockBtn('low', `Закінчуються 1–5 (${lowStockCount})`)}
             ${stockBtn('out', `Немає в наявності`)}
           </div>
         </div>
@@ -1292,22 +1296,18 @@
               <th class="py-3.5 px-4 text-center">Залишок</th>
               <th class="py-3.5 px-4 text-right">Закупка</th>
               <th class="py-3.5 px-4 text-right">Продаж</th>
-              <th class="py-3.5 px-4 text-right">Маржа</th>
               <th class="py-3.5 px-4 text-right">Дії</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 text-sm">
             ${list.map(p => {
               const qty = Number(p.quantity || 0);
-              const minQty = Number(p.min_quantity ?? 2);
               const buy = Number(p.purchase_price || 0);
               const sell = Number(p.sale_price || 0);
-              const margin = sell - buy;
-              const marginPct = buy > 0 ? Math.round((margin / buy) * 100) : 0;
 
               let qtyBadgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-              if (qty === 0) qtyBadgeClass = 'bg-rose-50 text-rose-700 border-rose-200';
-              else if (qty <= minQty) qtyBadgeClass = 'bg-amber-50 text-amber-700 border-amber-200';
+              if (qty === 0) qtyBadgeClass = 'bg-slate-100 text-slate-500 border-slate-200';
+              else if (qty <= 5) qtyBadgeClass = 'bg-rose-50 text-rose-700 border-rose-200';
 
               return `
                 <tr class="hover:bg-slate-50/50">
@@ -1323,23 +1323,13 @@
                     <span class="px-2 py-0.5 rounded-full font-medium bg-slate-100 text-slate-700">${esc(p.category || 'Інше')}</span>
                     ${p.compatible_models ? `<div class="text-slate-500 mt-1">${esc(p.compatible_models)}</div>` : ''}
                   </td>
-                  <td class="py-3.5 px-4 whitespace-nowrap">
-                    <div class="flex items-center justify-center gap-1.5">
-                      <button onclick="adjustPartQuantity('${p.id}', -1)" title="Списати 1 шт." class="w-6 h-6 rounded border border-slate-200 text-slate-600 hover:bg-slate-100 flex items-center justify-center text-xs font-bold">−</button>
-                      <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border min-w-[54px] text-center ${qtyBadgeClass}">${qty} шт.</span>
-                      <button onclick="adjustPartQuantity('${p.id}', 1)" title="Додати 1 шт." class="w-6 h-6 rounded border border-slate-200 text-slate-600 hover:bg-slate-100 flex items-center justify-center text-xs font-bold">+</button>
-                    </div>
+                  <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border inline-block ${qtyBadgeClass}">${qty} шт.</span>
                   </td>
                   <td class="py-3.5 px-4 text-right text-slate-600 whitespace-nowrap">${buy.toLocaleString()} ₴</td>
                   <td class="py-3.5 px-4 text-right font-semibold text-slate-900 whitespace-nowrap">${sell.toLocaleString()} ₴</td>
-                  <td class="py-3.5 px-4 text-right whitespace-nowrap">
-                    <span class="text-xs font-semibold ${margin >= 0 ? 'text-emerald-600' : 'text-rose-600'}">
-                      ${margin >= 0 ? '+' : ''}${margin.toLocaleString()} ₴
-                    </span>
-                    ${buy > 0 ? `<div class="text-[11px] text-slate-400">${marginPct}%</div>` : ''}
-                  </td>
                   <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
-                    ${qty > 0 ? `<button onclick="openSellPartModal('${p.id}')" title="Продати / списати у фінанси" class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-md"><i data-lucide="shopping-bag" class="w-4 h-4"></i></button>` : ''}
+                    ${qty > 0 ? `<button onclick="openUsePartModal('${p.id}')" title="Продати клієнту або встановити на скутер" class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-md"><i data-lucide="package-check" class="w-4 h-4"></i></button>` : ''}
                     <button onclick="openPartFormModal('${p.id}')" title="Редагувати" class="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md"><i data-lucide="pencil" class="w-4 h-4"></i></button>
                     <button onclick="deleteRow('parts', '${p.id}')" title="Видалити" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                   </td>
@@ -1350,32 +1340,6 @@
         </table>
       `;
       lucide.createIcons();
-    }
-
-    async function adjustPartQuantity(partId, delta) {
-      const part = state.parts.find(p => p.id === partId);
-      if (!part) return;
-      const nextQty = Math.max(0, Number(part.quantity || 0) + delta);
-      if (nextQty === Number(part.quantity || 0)) return;
-
-      const { error } = await db.from('parts').update({ quantity: nextQty }).eq('id', partId);
-      if (error) return showToast('Помилка оновлення залишку');
-      part.quantity = nextQty;
-      render();
-    }
-
-    function updatePartMarginPreview() {
-      const buyInput = document.getElementById('part-buy-input');
-      const sellInput = document.getElementById('part-sell-input');
-      const previewEl = document.getElementById('part-margin-preview');
-      if (!buyInput || !sellInput || !previewEl) return;
-
-      const buy = Number(buyInput.value || 0);
-      const sell = Number(sellInput.value || 0);
-      const diff = sell - buy;
-      const pct = buy > 0 ? Math.round((diff / buy) * 100) : 0;
-
-      previewEl.innerHTML = `Прибуток з 1 шт.: <b class="${diff >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${diff >= 0 ? '+' : ''}${diff.toLocaleString()} ₴</b> ${buy > 0 ? `(${pct}%)` : ''}`;
     }
 
     function openPartFormModal(partId = null) {
@@ -1402,25 +1366,16 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">Ціна закупки (₴) *</label>
-            <input id="part-buy-input" name="purchase_price" type="number" step="0.01" min="0" required value="${p?.purchase_price ?? ''}" oninput="updatePartMarginPreview()" placeholder="250" class="${inputClass}">
+            <input name="purchase_price" type="number" step="0.01" min="0" required value="${p?.purchase_price ?? ''}" placeholder="250" class="${inputClass}">
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">Ціна продажу (₴) *</label>
-            <input id="part-sell-input" name="sale_price" type="number" step="0.01" min="0" required value="${p?.sale_price ?? ''}" oninput="updatePartMarginPreview()" placeholder="450" class="${inputClass}">
+            <input name="sale_price" type="number" step="0.01" min="0" required value="${p?.sale_price ?? ''}" placeholder="450" class="${inputClass}">
           </div>
         </div>
-        <div id="part-margin-preview" class="text-xs text-slate-500 bg-slate-50 px-3 py-2 rounded-lg border border-slate-200">
-          Вкажіть ціну закупки та продажу для розрахунку маржі
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Кількість на складі (шт.) *</label>
-            <input name="quantity" type="number" min="0" required value="${p?.quantity ?? 1}" class="${inputClass}">
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Мін. залишок (для сповіщення)</label>
-            <input name="min_quantity" type="number" min="0" value="${p?.min_quantity ?? 2}" class="${inputClass}">
-          </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Кількість на складі (шт.) *</label>
+          <input name="quantity" type="number" min="0" required value="${p?.quantity ?? 1}" class="${inputClass}">
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -1456,7 +1411,6 @@
           purchase_price: buyPrice,
           sale_price: salePrice,
           quantity: qty,
-          min_quantity: Number(fd.get('min_quantity') ?? 2),
           compatible_models: fd.get('compatible_models') || null,
           supplier: fd.get('supplier') || null,
           notes: fd.get('notes') || null
@@ -1482,70 +1436,131 @@
         showToast(isEdit ? 'Запчастину оновлено' : 'Запчастину додано на склад');
         await loadAllData();
       });
-
-      updatePartMarginPreview();
     }
 
-    function openSellPartModal(partId) {
+    function toggleUsePartMode(mode, defaultSaleUnit) {
+      const saleFields = document.getElementById('use-part-sale-fields');
+      const scooterFields = document.getElementById('use-part-scooter-fields');
+      const qtyInput = document.getElementById('use-part-qty');
+      const amtInput = document.getElementById('use-part-amount');
+      const btnSale = document.getElementById('mode-btn-sale');
+      const btnScooter = document.getElementById('mode-btn-scooter');
+
+      if (btnSale && btnScooter) {
+        if (mode === 'sale') {
+          btnSale.className = 'py-2 px-3 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm border border-slate-200';
+          btnScooter.className = 'py-2 px-3 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900';
+        } else {
+          btnScooter.className = 'py-2 px-3 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm border border-slate-200';
+          btnSale.className = 'py-2 px-3 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900';
+        }
+      }
+
+      if (saleFields) saleFields.classList.toggle('hidden', mode !== 'sale');
+      if (scooterFields) scooterFields.classList.toggle('hidden', mode !== 'scooter');
+
+      if (amtInput && qtyInput) {
+        const q = Math.max(1, Number(qtyInput.value || 1));
+        amtInput.value = mode === 'sale' ? q * defaultSaleUnit : 0;
+      }
+    }
+
+    function openUsePartModal(partId) {
       const p = state.parts.find(x => x.id === partId);
       if (!p) return;
       const maxQty = Number(p.quantity || 0);
+      const unitSale = Number(p.sale_price || 0);
 
-      openModal(`Продати / встановити: ${p.name}`, `
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex justify-between">
+      openModal(`Використати запчастину: ${p.name}`, `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex flex-wrap items-center justify-between gap-2">
           <span>На складі: <b>${maxQty} шт.</b></span>
-          <span>Закупка: <b>${Number(p.purchase_price).toLocaleString()} ₴</b> • Продаж: <b>${Number(p.sale_price).toLocaleString()} ₴</b></span>
+          <span>Закупка: <b>${Number(p.purchase_price || 0).toLocaleString()} ₴</b> • Продаж: <b>${unitSale.toLocaleString()} ₴</b></span>
         </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1.5">Куди йде запчастина?</label>
+          <input type="hidden" id="use-part-mode" name="use_mode" value="sale">
+          <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+            <button type="button" id="mode-btn-sale" onclick="document.getElementById('use-part-mode').value='sale'; toggleUsePartMode('sale', ${unitSale})" class="py-2 px-3 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm border border-slate-200">
+              💰 Продаж клієнту
+            </button>
+            <button type="button" id="mode-btn-scooter" onclick="document.getElementById('use-part-mode').value='scooter'; toggleUsePartMode('scooter', ${unitSale})" class="py-2 px-3 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900">
+              🛴 На наш скутер
+            </button>
+          </div>
+        </div>
+
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">Кількість (шт.)</label>
-            <input name="sell_qty" type="number" min="1" max="${maxQty}" required value="1" oninput="document.getElementById('sell-total-input').value = this.value * ${Number(p.sale_price || 0)}" class="${inputClass}">
+            <input id="use-part-qty" name="use_qty" type="number" min="1" max="${maxQty}" required value="1" oninput="const mode = document.getElementById('use-part-mode').value; if (mode === 'sale') document.getElementById('use-part-amount').value = this.value * ${unitSale};" class="${inputClass}">
           </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Загальна сума (₴)</label>
-            <input id="sell-total-input" name="total_amount" type="number" min="0" required value="${Number(p.sale_price || 0)}" class="${inputClass}">
+          <div id="use-part-sale-fields">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Сума оплати (₴)</label>
+            <input id="use-part-amount" name="total_amount" type="number" min="0" value="${unitSale}" class="${inputClass}">
+          </div>
+          <div id="use-part-scooter-fields" class="hidden">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Оберіть свій скутер *</label>
+            <select name="scooter_id" class="${inputClass}">
+              <option value="">— Оберіть скутер —</option>
+              ${state.scooters.map(s => `<option value="${s.id}">${s.code} — ${s.model}</option>`).join('')}
+            </select>
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-3">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Куди надійшла оплата?</label>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Рахунок</label>
             <select name="payment_method" class="${inputClass}">
               <option value="cash">💵 Готівка</option>
               <option value="card">💳 Картка</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Скутер (якщо встановлено на свій)</label>
-            <select name="scooter_id" class="${inputClass}">
-              <option value="">— Продаж клієнту —</option>
-              ${state.scooters.map(s => `<option value="${s.id}">${s.code} — ${s.model}</option>`).join('')}
-            </select>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Коментар (не обов'язково)</label>
+            <input name="comment" placeholder="Напр.: заміна передніх колодок" class="${inputClass}">
           </div>
         </div>
       `, async (fd) => {
-        const sellQty = Math.min(maxQty, Math.max(1, Number(fd.get('sell_qty') || 1)));
-        const totalAmt = Number(fd.get('total_amount') || 0);
+        const mode = fd.get('use_mode') || 'sale';
+        const useQty = Math.min(maxQty, Math.max(1, Number(fd.get('use_qty') || 1)));
         const pm = fd.get('payment_method') || 'cash';
-        const scooterId = fd.get('scooter_id') || null;
-        const sc = scooterId ? state.scooters.find(s => s.id === scooterId) : null;
+        const extraNote = (fd.get('comment') || '').trim();
 
-        await db.from('parts').update({ quantity: maxQty - sellQty }).eq('id', p.id);
-
-        if (totalAmt > 0) {
+        if (mode === 'scooter') {
+          const scooterId = fd.get('scooter_id');
+          if (!scooterId) {
+            showToast('Оберіть скутер, на який встановлюєте запчастину');
+            return;
+          }
+          const sc = state.scooters.find(s => s.id === scooterId);
+          await db.from('parts').update({ quantity: maxQty - useQty }).eq('id', p.id);
+          await db.from('transactions').insert({
+            date: formatDate(new Date()),
+            type: 'expense',
+            category: 'Ремонт / ТО',
+            amount: 0,
+            payment_method: pm,
+            scooter_id: scooterId,
+            comment: `Встановлено на ${sc?.code || 'скутер'} (${sc?.model || ''}): ${p.name} (${useQty} шт.)${extraNote ? ' — ' + extraNote : ''}`
+          });
+          showToast(`Запчастину закріплено за ${sc?.code || 'скутером'}`);
+        } else {
+          const totalAmt = Number(fd.get('total_amount') || 0);
+          await db.from('parts').update({ quantity: maxQty - useQty }).eq('id', p.id);
           await db.from('transactions').insert({
             date: formatDate(new Date()),
             type: 'income',
             category: 'Продаж запчастин',
             amount: totalAmt,
             payment_method: pm,
-            scooter_id: scooterId,
-            comment: `Продаж: ${p.name} (${sellQty} шт.)${sc ? ' для ' + sc.code : ''}`
+            comment: `Продаж клієнту: ${p.name} (${useQty} шт.)${extraNote ? ' — ' + extraNote : ''}`
           });
+          showToast('Продаж записано у «Фінанси», залишок оновлено');
         }
 
-        showToast('Списано зі складу та додано у «Фінанси»');
         await loadAllData();
-      }, 'Підтвердити продаж');
+      }, 'Підтвердити');
     }
 
     // --- Clients Tab ---
@@ -2366,7 +2381,7 @@
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">Сума (₴)</label>
-            <input name="amount" type="number" required min="1" placeholder="1500" class="${inputClass}">
+            <input name="amount" type="number" required min="0" placeholder="1500" class="${inputClass}">
           </div>
         </div>
         <div>
@@ -2395,7 +2410,7 @@
           type: fd.get('type'),
           payment_method: fd.get('payment_method') || 'cash',
           category: fd.get('category'),
-          amount: Number(fd.get('amount')),
+          amount: Number(fd.get('amount') || 0),
           comment: fd.get('comment') || null,
           scooter_id: fd.get('scooter_id') || null,
           client_id: fd.get('client_id') || null
