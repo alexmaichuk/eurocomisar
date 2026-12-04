@@ -92,7 +92,7 @@ jobs:
                 }
               }
             } else {
-              // --- ПОВТОРНЕ НАГАДУВАННЯ ЧЕРЕЗ 4 ГОДИНИ (17:00) ---
+              // --- ПОВТОРНЕ НАГАДУВАННЯ ЧЕРЕЗ 4 ГОДИНИ (17:00) — ТІЛЬКИ КЛІЄНТУ ---
               const pending = rentals.filter(r =>
                 r.reminder_sent_date === todayStr &&
                 r.screenshot_received_date !== todayStr
@@ -105,9 +105,6 @@ jobs:
                 if (client?.tg_chat_id) {
                   await tgSend(client.tg_chat_id,
                     `⏰ Коротке нагадування: ми ще не отримали скріншот оплати (<b>${r.amount} ₴</b>) за скутер <b>${scooterCode}</b>. Будь ласка, надішліть його сюди після переказу.`
-                  );
-                  await tgSend(process.env.TG_CHAT_ID,
-                    `⏰ <b>Повторне нагадування (17:00)</b>\n👤 ${client.name} ще не підтвердив оплату (<b>${r.amount} ₴</b>). Повторне повідомлення надіслано.`
                   );
                 }
               }
