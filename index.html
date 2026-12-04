@@ -1342,7 +1342,7 @@
       return m ? Number(m[1]) : fallback;
     }
 
-    function openPartStatsModal(partId, fromDate = '', toDate = '') {
+function openPartStatsModal(partId, fromDate = '', toDate = '') {
       const p = state.parts.find(x => x.id === partId);
       if (!p) return;
 
@@ -1360,6 +1360,7 @@
       const salesTxs = filtered.filter(t => t.type === 'income' && t.category === 'Продаж запчастин');
       const soldRevenue = salesTxs.reduce((s, t) => s + Number(t.amount || 0), 0);
       const soldUnits = salesTxs.reduce((s, t) => s + Number(t.part_quantity || extractQtyFromComment(t.comment, 1)), 0);
+      const avgSalePrice = soldUnits > 0 ? Math.round(soldRevenue / soldUnits) : null;
       const balance = soldRevenue - invested;
 
       document.getElementById('profile-modal-title').textContent = `Статистика запчастини — ${p.name}`;
@@ -1375,7 +1376,7 @@
           <button onclick="openPartStatsModal('${p.id}', '', '')" class="text-slate-500 hover:text-slate-900 font-medium">За весь час</button>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
             <p class="text-[11px] font-medium text-slate-500 uppercase">Вкладено в закупку</p>
             <p class="text-lg font-bold text-slate-900 mt-1">${invested.toLocaleString()} ₴</p>
@@ -1385,10 +1386,14 @@
             <p class="text-lg font-bold text-emerald-600 mt-1">+${soldRevenue.toLocaleString()} ₴</p>
           </div>
           <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+            <p class="text-[11px] font-medium text-slate-500 uppercase">Сер. ціна продажу</p>
+            <p class="text-lg font-bold text-slate-900 mt-1">${avgSalePrice !== null ? `${avgSalePrice.toLocaleString()} ₴` : '—'}</p>
+          </div>
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
             <p class="text-[11px] font-medium text-slate-500 uppercase">Баланс (вкл / пов.)</p>
             <p class="text-lg font-bold ${balance < 0 ? 'text-rose-600' : 'text-emerald-600'} mt-1">${balance > 0 ? '+' : ''}${balance.toLocaleString()} ₴</p>
           </div>
-          <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-white col-span-2 sm:col-span-1">
             <p class="text-[11px] font-medium text-slate-500 uppercase">Залишок / Продано</p>
             <p class="text-lg font-bold text-slate-900 mt-1">${Number(p.quantity || 0)} шт. <span class="text-xs font-normal text-slate-500">/ ${soldUnits} пр.</span></p>
           </div>
@@ -1440,388 +1445,6 @@
       const modal = document.getElementById('profile-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
-      lucide.createIcons();
-    }
-
-    function openPartFormModal(partId = null) {
-      const p = partId ? state.parts.find(x => x.id === partId) : null;
-      const isEdit = !!p;
-
-      openModal(isEdit ? 'Редагувати запчастину' : 'Додати запчастину на склад', `
-        <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Назва запчастини *</label>
-          <input name="name" required value="${esc(p?.name)}" placeholder="Напр.: Гальмівні колодки передні" class="${inputClass}">
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Категорія</label>
-            <select name="category" class="${inputClass}">
-              ${PART_CATEGORIES.map(c => `<option value="${c}" ${(p?.category || 'Гальма') === c ? 'selected' : ''}>${c}</option>`).join('')}
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Артикул / Код (SKU)</label>
-            <input name="sku" value="${esc(p?.sku)}" placeholder="BRK-01" class="${inputClass}">
-          </div>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Ціна закупки (₴) *</label>
-            <input name="purchase_price" type="number" step="0.01" min="0" required value="${p?.purchase_price ?? ''}" placeholder="250" class="${inputClass}">
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Ціна продажу (₴) *</label>
-            <input name="sale_price" type="number" step="0.01" min="0" required value="${p?.sale_price ?? ''}" placeholder="450" class="${inputClass}">
-          </div>
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Кількість на складі (шт.) *</label>
-          <input name="quantity" type="number" min="0" required value="${p?.quantity ?? 1}" class="${inputClass}">
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Сумісність (моделі скутерів)</label>
-            <input name="compatible_models" value="${esc(p?.compatible_models)}" placeholder="Yadea G5 / Kugoo M4" class="${inputClass}">
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Постачальник / Магазин</label>
-            <input name="supplier" value="${esc(p?.supplier)}" placeholder="Prom / AliExpress / Постачальник" class="${inputClass}">
-          </div>
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Примітка</label>
-          <input name="notes" value="${esc(p?.notes)}" placeholder="Додаткова інформація..." class="${inputClass}">
-        </div>
-        ${!isEdit ? `
-          <label class="flex items-center gap-2 p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 cursor-pointer">
-            <input type="checkbox" name="record_expense" checked class="rounded border-slate-300 text-slate-900">
-            Записати закупку у «Фінанси» як витрату (ціна закупки × кількість)
-          </label>
-        ` : ''}
-      `, async (fd) => {
-        const qty = Number(fd.get('quantity') || 0);
-        const buyPrice = Number(fd.get('purchase_price') || 0);
-        const salePrice = Number(fd.get('sale_price') || 0);
-        const name = fd.get('name');
-
-        const payload = {
-          park_id: currentProfile.park_id,
-          name,
-          category: fd.get('category') || 'Інше',
-          sku: fd.get('sku') || null,
-          purchase_price: buyPrice,
-          sale_price: salePrice,
-          quantity: qty,
-          compatible_models: fd.get('compatible_models') || null,
-          supplier: fd.get('supplier') || null,
-          notes: fd.get('notes') || null
-        };
-
-        const { data: savedPart, error } = isEdit
-          ? await db.from('parts').update(payload).eq('id', p.id).select().single()
-          : await db.from('parts').insert(payload).select().single();
-
-        if (error) return showToast('Помилка збереження запчастини');
-
-        if (!isEdit && fd.get('record_expense') === 'on' && qty > 0 && buyPrice > 0) {
-          await db.from('transactions').insert({
-            date: formatDate(new Date()),
-            type: 'expense',
-            category: 'Запчастини',
-            amount: qty * buyPrice,
-            payment_method: 'cash',
-            part_id: savedPart?.id || null,
-            part_quantity: qty,
-            comment: `Закупка: ${name} (${qty} шт. × ${buyPrice} ₴)`
-          });
-        }
-
-        showToast(isEdit ? 'Запчастину оновлено' : 'Запчастину додано на склад');
-        await loadAllData();
-      });
-    }
-
-    function toggleUsePartMode(mode, defaultSaleUnit) {
-      const saleFields = document.getElementById('use-part-sale-fields');
-      const scooterFields = document.getElementById('use-part-scooter-fields');
-      const clientField = document.getElementById('use-part-client-field');
-      const qtyInput = document.getElementById('use-part-qty');
-      const amtInput = document.getElementById('use-part-amount');
-      const btnSale = document.getElementById('mode-btn-sale');
-      const btnScooter = document.getElementById('mode-btn-scooter');
-
-      if (btnSale && btnScooter) {
-        if (mode === 'sale') {
-          btnSale.className = 'py-2 px-3 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm border border-slate-200';
-          btnScooter.className = 'py-2 px-3 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900';
-        } else {
-          btnScooter.className = 'py-2 px-3 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm border border-slate-200';
-          btnSale.className = 'py-2 px-3 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900';
-        }
-      }
-
-      if (saleFields) saleFields.classList.toggle('hidden', mode !== 'sale');
-      if (scooterFields) scooterFields.classList.toggle('hidden', mode !== 'scooter');
-      if (clientField) clientField.classList.toggle('hidden', mode !== 'sale');
-
-      if (amtInput && qtyInput) {
-        const q = Math.max(1, Number(qtyInput.value || 1));
-        amtInput.value = mode === 'sale' ? q * defaultSaleUnit : 0;
-      }
-    }
-
-    function openUsePartModal(partId) {
-      const p = state.parts.find(x => x.id === partId);
-      if (!p) return;
-      const maxQty = Number(p.quantity || 0);
-      const unitSale = Number(p.sale_price || 0);
-
-      openModal(`Використати запчастину: ${p.name}`, `
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex flex-wrap items-center justify-between gap-2">
-          <span>На складі: <b>${maxQty} шт.</b></span>
-          <span>Закупка: <b>${Number(p.purchase_price || 0).toLocaleString()} ₴</b> • Продаж: <b>${unitSale.toLocaleString()} ₴</b></span>
-        </div>
-
-        <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1.5">Куди йде запчастина?</label>
-          <input type="hidden" id="use-part-mode" name="use_mode" value="sale">
-          <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
-            <button type="button" id="mode-btn-sale" onclick="document.getElementById('use-part-mode').value='sale'; toggleUsePartMode('sale', ${unitSale})" class="py-2 px-3 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm border border-slate-200">
-              💰 Продаж клієнту
-            </button>
-            <button type="button" id="mode-btn-scooter" onclick="document.getElementById('use-part-mode').value='scooter'; toggleUsePartMode('scooter', ${unitSale})" class="py-2 px-3 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900">
-              🛴 На наш скутер
-            </button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Кількість (шт.)</label>
-            <input id="use-part-qty" name="use_qty" type="number" min="1" max="${maxQty}" required value="1" oninput="const mode = document.getElementById('use-part-mode').value; if (mode === 'sale') document.getElementById('use-part-amount').value = this.value * ${unitSale};" class="${inputClass}">
-          </div>
-          <div id="use-part-sale-fields">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Сума оплати (₴)</label>
-            <input id="use-part-amount" name="total_amount" type="number" min="0" value="${unitSale}" class="${inputClass}">
-          </div>
-          <div id="use-part-scooter-fields" class="hidden">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Оберіть свій скутер *</label>
-            <select name="scooter_id" class="${inputClass}">
-              <option value="">— Оберіть скутер —</option>
-              ${state.scooters.map(s => `<option value="${s.id}">${s.code} — ${s.model}</option>`).join('')}
-            </select>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Рахунок</label>
-            <select name="payment_method" class="${inputClass}">
-              <option value="cash">💵 Готівка</option>
-              <option value="card">💳 Картка</option>
-            </select>
-          </div>
-          <div id="use-part-client-field">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Клієнт (необов'язково)</label>
-            <select name="client_id" class="${inputClass}">
-              <option value="">— Без прив'язки —</option>
-              ${state.clients.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Коментар (не обов'язково)</label>
-          <input name="comment" placeholder="Напр.: заміна передніх колодок" class="${inputClass}">
-        </div>
-      `, async (fd) => {
-        const mode = fd.get('use_mode') || 'sale';
-        const useQty = Math.min(maxQty, Math.max(1, Number(fd.get('use_qty') || 1)));
-        const pm = fd.get('payment_method') || 'cash';
-        const extraNote = (fd.get('comment') || '').trim();
-
-        if (mode === 'scooter') {
-          const scooterId = fd.get('scooter_id');
-          if (!scooterId) {
-            showToast('Оберіть скутер, на який встановлюєте запчастину');
-            return;
-          }
-          const sc = state.scooters.find(s => s.id === scooterId);
-          await db.from('parts').update({ quantity: maxQty - useQty }).eq('id', p.id);
-          await db.from('transactions').insert({
-            date: formatDate(new Date()),
-            type: 'expense',
-            category: 'Ремонт / ТО',
-            amount: 0,
-            payment_method: pm,
-            scooter_id: scooterId,
-            part_id: p.id,
-            part_quantity: useQty,
-            comment: `Встановлено на ${sc?.code || 'скутер'} (${sc?.model || ''}): ${p.name} (${useQty} шт.)${extraNote ? ' — ' + extraNote : ''}`
-          });
-          showToast(`Запчастину закріплено за ${sc?.code || 'скутером'}`);
-        } else {
-          const totalAmt = Number(fd.get('total_amount') || 0);
-          const clientId = fd.get('client_id') || null;
-          const cl = clientId ? state.clients.find(c => c.id === clientId) : null;
-          await db.from('parts').update({ quantity: maxQty - useQty }).eq('id', p.id);
-          await db.from('transactions').insert({
-            date: formatDate(new Date()),
-            type: 'income',
-            category: 'Продаж запчастин',
-            amount: totalAmt,
-            payment_method: pm,
-            client_id: clientId,
-            part_id: p.id,
-            part_quantity: useQty,
-            comment: `Продаж${cl ? ' (' + cl.name + ')' : ' клієнту'}: ${p.name} (${useQty} шт.)${extraNote ? ' — ' + extraNote : ''}`
-          });
-          showToast('Продаж записано у «Фінанси», залишок оновлено');
-        }
-
-        await loadAllData();
-      }, 'Підтвердити');
-    }
-
-    // --- Clients Tab ---
-    function setClientFilter(f) {
-      clientFilter = f;
-      render();
-    }
-
-    function onClientSearchInput(val) {
-      clientSearch = val;
-      renderClientsTableOnly();
-    }
-
-    function getFilteredClients() {
-      const q = clientSearch.trim().toLowerCase();
-      return state.clients.filter(c => {
-        const activeRental = state.rentals.find(r => r.client_id === c.id && r.status === 'active');
-        if (clientFilter === 'active' && !activeRental) return false;
-        if (clientFilter === 'inactive' && activeRental) return false;
-        if (clientFilter === 'no_bot' && c.tg_chat_id) return false;
-        if (clientFilter === 'blacklist' && !c.is_blacklisted) return false;
-
-        if (q) {
-          const hay = `${c.name || ''} ${c.phone || ''} ${c.backup_phone || ''} ${c.telegram || ''} ${c.passport_number || ''} ${c.inn || ''}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      });
-    }
-
-    function renderClients(container) {
-      const totalCount = state.clients.length;
-      const activeCount = state.clients.filter(c => state.rentals.some(r => r.client_id === c.id && r.status === 'active')).length;
-      const inactiveCount = totalCount - activeCount;
-      const noBotCount = state.clients.filter(c => !c.tg_chat_id).length;
-      const blacklistCount = state.clients.filter(c => c.is_blacklisted).length;
-
-      const filterBtn = (key, label) => `
-        <button onclick="setClientFilter('${key}')" class="px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${clientFilter === key ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}">
-          ${label}
-        </button>
-      `;
-
-      container.innerHTML = `
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-          <div class="relative w-full sm:w-72">
-            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
-            <input id="client-search-input" type="text" value="${esc(clientSearch)}" oninput="onClientSearchInput(this.value)" placeholder="Пошук: ПІБ, телефон, TG, ІПН..." class="w-full pl-9 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-slate-400">
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            ${filterBtn('all', `Усі (${totalCount})`)}
-            ${filterBtn('active', `В оренді (${activeCount})`)}
-            ${filterBtn('inactive', `Без оренди (${inactiveCount})`)}
-            ${filterBtn('no_bot', `Без бота (${noBotCount})`)}
-            ${filterBtn('blacklist', `Чорний список (${blacklistCount})`)}
-          </div>
-        </div>
-
-        <div id="clients-table-wrap" class="bg-white rounded-xl border border-slate-200 overflow-x-auto"></div>
-      `;
-      renderClientsTableOnly();
-    }
-
-    function renderClientsTableOnly() {
-      const wrap = document.getElementById('clients-table-wrap');
-      if (!wrap) return;
-      const list = getFilteredClients();
-
-      if (list.length === 0) {
-        wrap.innerHTML = `<div class="p-10 text-center text-sm text-slate-500">Клієнтів за цим фільтром не знайдено.</div>`;
-        return;
-      }
-
-      wrap.innerHTML = `
-        <table class="w-full text-left border-collapse">
-          <thead>
-            <tr class="border-b border-slate-200 bg-slate-50/50 text-xs font-medium text-slate-500 uppercase">
-              <th class="py-3.5 px-4">Клієнт</th>
-              <th class="py-3.5 px-4">Контакти</th>
-              <th class="py-3.5 px-4">Статус</th>
-              <th class="py-3.5 px-4">Telegram-бот</th>
-              <th class="py-3.5 px-4">Активна застава</th>
-              <th class="py-3.5 px-4 text-right">Дії</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100 text-sm">
-            ${list.map(c => {
-              const activeRental = state.rentals.find(r => r.client_id === c.id && r.status === 'active');
-              const scooter = activeRental ? state.scooters.find(s => s.id === activeRental.scooter_id) : null;
-              const docsCount = Array.isArray(c.doc_urls) ? c.doc_urls.length : 0;
-              const activeDep = getClientActiveDeposit(c.id);
-
-              let statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600">Без оренди</span>`;
-              if (c.is_blacklisted) {
-                statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-rose-100 text-rose-700 border border-rose-200">Чорний список</span>`;
-              } else if (activeRental) {
-                statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">В оренді: ${scooter?.code || '—'}</span>`;
-              }
-
-              const avatarHtml = c.photo_url
-                ? `<img src="${c.photo_url}" class="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0">`
-                : `<div class="w-9 h-9 rounded-full bg-slate-100 text-slate-600 font-semibold text-xs flex items-center justify-center shrink-0">${(c.name || '?').slice(0, 2).toUpperCase()}</div>`;
-
-              return `
-                <tr class="${c.is_blacklisted ? 'bg-rose-50/40 hover:bg-rose-50/70' : 'hover:bg-slate-50/50'}">
-                  <td class="py-3.5 px-4">
-                    <div class="flex items-center gap-3">
-                      ${avatarHtml}
-                      <div>
-                        <button onclick="openClientProfileModal('${c.id}')" class="font-medium text-slate-900 hover:text-blue-600 text-left block">${esc(c.name)}</button>
-                        <div class="text-xs text-slate-400 flex items-center gap-2">
-                          <span>${esc(c.note || '—')}</span>
-                          ${docsCount > 0 ? `<span class="text-slate-500 font-medium">📎 ${docsCount} док.</span>` : ''}
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                  <td class="py-3.5 px-4 text-xs">
-                    <div class="text-slate-800 font-medium">${esc(c.phone)}</div>
-                    <div class="text-slate-400 font-mono">${esc(c.telegram || '—')}</div>
-                  </td>
-                  <td class="py-3.5 px-4">${statusBadge}</td>
-                  <td class="py-3.5 px-4">
-                    ${c.tg_chat_id
-                      ? '<span class="text-xs font-medium text-emerald-600 flex items-center gap-1">● Підключено</span>'
-                      : '<span class="text-xs text-slate-400">○ Не підключено</span>'}
-                  </td>
-                  <td class="py-3.5 px-4 font-medium ${activeDep > 0 ? 'text-slate-900' : 'text-slate-400'}">${activeDep.toLocaleString()} ₴</td>
-                  <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
-                    <button onclick="openContractModal('${c.id}')" title="Сформувати договір" class="p-1.5 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-md"><i data-lucide="file-text" class="w-4 h-4"></i></button>
-                    <button onclick="openClientProfileModal('${c.id}')" title="Картка клієнта" class="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-md"><i data-lucide="id-card" class="w-4 h-4"></i></button>
-                    <button onclick="copyBotLink('${c.id}')" title="Скопіювати посилання для бота" class="p-1.5 ${c.tg_chat_id ? 'text-emerald-600 hover:bg-emerald-50' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'} rounded-md"><i data-lucide="bot" class="w-4 h-4"></i></button>
-                    <button onclick="openClientFormModal('${c.id}')" title="Редагувати" class="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md"><i data-lucide="pencil" class="w-4 h-4"></i></button>
-                    <button onclick="deleteRow('clients', '${c.id}')" title="Видалити" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
-                  </td>
-                </tr>
-              `;
-            }).join('')}
-          </tbody>
-        </table>
-      `;
       lucide.createIcons();
     }
 
