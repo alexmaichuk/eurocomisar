@@ -28,7 +28,7 @@
   <div id="login-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-slate-50">
     <div class="bg-white w-full max-w-sm rounded-2xl border border-slate-200 shadow-sm p-8">
       <div class="flex items-center gap-2.5 mb-6">
-        <img src="logo.png" alt="Logo" class="w-9 h-9 rounded-lg object-cover">
+        <div class="w-9 h-9 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-sm">RC</div>
         <div>
           <h1 class="font-semibold text-slate-900 leading-tight">RentCRM</h1>
           <p class="text-xs text-slate-500">Вхід у кабінет парку</p>
@@ -74,7 +74,7 @@
       <div>
         <div class="h-16 flex items-center justify-between px-6 border-b border-slate-100">
           <div class="flex items-center gap-2.5">
-           <img src="logo.png" alt="Logo" class="w-8 h-8 rounded-lg object-cover">
+            <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-sm">RC</div>
             <span id="sidebar-park-name" class="font-semibold text-slate-900 tracking-tight truncate max-w-[120px]">RentCRM</span>
           </div>
           <span id="role-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Парк</span>
@@ -106,17 +106,13 @@
         </nav>
       </div>
 
-      <!-- Footer: Role Switcher (Superadmin only) + Logout -->
+      <!-- Footer -->
       <div class="p-4 border-t border-slate-100 bg-slate-50/50 space-y-3">
         <div id="superadmin-switcher" class="hidden">
           <p class="text-[11px] font-medium text-slate-400 uppercase tracking-wider mb-2">Режим перегляду</p>
           <div class="grid grid-cols-2 gap-1 bg-slate-200/70 p-1 rounded-lg">
-            <button id="btn-role-park" onclick="switchViewMode('park')" class="text-xs font-medium py-1.5 rounded-md transition-all">
-              Мій парк
-            </button>
-            <button id="btn-role-admin" onclick="switchViewMode('superadmin')" class="text-xs font-medium py-1.5 rounded-md transition-all">
-              Супер-адмін
-            </button>
+            <button id="btn-role-park" onclick="switchViewMode('park')" class="text-xs font-medium py-1.5 rounded-md transition-all">Мій парк</button>
+            <button id="btn-role-admin" onclick="switchViewMode('superadmin')" class="text-xs font-medium py-1.5 rounded-md transition-all">Супер-адмін</button>
           </div>
         </div>
 
@@ -154,9 +150,9 @@
     <span id="toast-msg">Повідомлення</span>
   </div>
 
-  <!-- Modal Container -->
+  <!-- Form Modal Container -->
   <div id="modal" class="fixed inset-0 modal-backdrop hidden items-center justify-center p-4 z-40">
-    <div class="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden max-h-[90vh] flex flex-col">
+    <div id="modal-box" class="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-lg overflow-hidden max-h-[90vh] flex flex-col">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
         <h3 id="modal-title" class="font-semibold text-slate-900">Додати запис</h3>
         <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600">
@@ -164,6 +160,19 @@
         </button>
       </div>
       <form id="modal-form" class="p-6 space-y-4 overflow-y-auto"></form>
+    </div>
+  </div>
+
+  <!-- Client Profile Modal Container -->
+  <div id="profile-modal" class="fixed inset-0 modal-backdrop hidden items-center justify-center p-4 z-40">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <h3 class="font-semibold text-slate-900">Картка клієнта</h3>
+        <button onclick="closeProfileModal()" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="profile-modal-body" class="p-6 overflow-y-auto space-y-6"></div>
     </div>
   </div>
 
@@ -220,7 +229,7 @@
     };
 
     // --- Period & Filter State ---
-    let dashPeriod = 'month'; // '7d' | 'month' | 'prev_month' | 'all' | 'custom'
+    let dashPeriod = 'month';
     let dashFrom = formatDate(new Date(today.getFullYear(), today.getMonth(), 1));
     let dashTo = formatDate(today);
 
@@ -233,22 +242,19 @@
       scooterId: 'all'
     };
 
+    let clientSearch = '';
+    let clientFilter = 'all'; // 'all' | 'active' | 'inactive' | 'no_bot' | 'blacklist'
+
     function getDateRange(period, customFrom, customTo) {
       const now = new Date();
-      if (period === '7d') {
-        return { from: addDays(now, -6), to: formatDate(now) };
-      }
-      if (period === 'month') {
-        return { from: formatDate(new Date(now.getFullYear(), now.getMonth(), 1)), to: formatDate(now) };
-      }
+      if (period === '7d') return { from: addDays(now, -6), to: formatDate(now) };
+      if (period === 'month') return { from: formatDate(new Date(now.getFullYear(), now.getMonth(), 1)), to: formatDate(now) };
       if (period === 'prev_month') {
         const first = new Date(now.getFullYear(), now.getMonth() - 1, 1);
         const last = new Date(now.getFullYear(), now.getMonth(), 0);
         return { from: formatDate(first), to: formatDate(last) };
       }
-      if (period === 'all') {
-        return { from: '2020-01-01', to: '2099-12-31' };
-      }
+      if (period === 'all') return { from: '2020-01-01', to: '2099-12-31' };
       return { from: customFrom || '2020-01-01', to: customTo || '2099-12-31' };
     }
 
@@ -270,14 +276,25 @@
       setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
     }
 
+    // --- File Upload Helper (Supabase Storage) ---
+    async function uploadClientFile(file, folder = 'avatars') {
+      const ext = file.name.split('.').pop() || 'jpg';
+      const fileName = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const { error } = await db.storage.from('client-files').upload(fileName, file, { upsert: true });
+      if (error) {
+        console.error('Upload error:', error);
+        showToast('Помилка завантаження фото');
+        return null;
+      }
+      const { data } = db.storage.from('client-files').getPublicUrl(fileName);
+      return data.publicUrl;
+    }
+
     // --- Auth ---
     async function initAuth() {
       const { data: { session } } = await db.auth.getSession();
-      if (session) {
-        await handleUserLoggedIn(session.user);
-      } else {
-        showScreen('login-screen');
-      }
+      if (session) await handleUserLoggedIn(session.user);
+      else showScreen('login-screen');
     }
 
     document.getElementById('login-form').addEventListener('submit', async (e) => {
@@ -328,11 +345,7 @@
         }
       }
 
-      if (profile.role === 'superadmin') {
-        document.getElementById('superadmin-switcher').classList.remove('hidden');
-      } else {
-        document.getElementById('superadmin-switcher').classList.add('hidden');
-      }
+      document.getElementById('superadmin-switcher').classList.toggle('hidden', profile.role !== 'superadmin');
 
       await loadAllData();
       showScreen('app-screen');
@@ -403,7 +416,6 @@
 
       const btnPark = document.getElementById('btn-role-park');
       const btnAdmin = document.getElementById('btn-role-admin');
-      
       if (mode === 'park') {
         btnPark.className = 'text-xs font-medium py-1.5 rounded-md bg-white text-slate-900 shadow-sm';
         btnAdmin.className = 'text-xs font-medium py-1.5 rounded-md text-slate-500 hover:text-slate-700';
@@ -464,7 +476,7 @@
         titleEl.textContent = 'Клієнти';
         actionBtn.classList.remove('hidden');
         actionText.textContent = 'Додати клієнта';
-        actionBtn.onclick = openAddClientModal;
+        actionBtn.onclick = () => openClientFormModal(null);
         renderClients(container);
       } else if (currentTab === 'parks') {
         titleEl.textContent = 'Управління парками (Супер-адмін)';
@@ -477,7 +489,7 @@
       lucide.createIcons();
     }
 
-    // --- Dashboard with Period Selector & Chart ---
+    // --- Dashboard ---
     function setDashPeriod(period) {
       dashPeriod = period;
       if (period !== 'custom') {
@@ -516,7 +528,6 @@
       `;
 
       container.innerHTML = `
-        <!-- Period Bar -->
         <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div class="flex flex-wrap items-center gap-1.5">
             ${periodBtn('7d', '7 днів')}
@@ -531,7 +542,6 @@
           </div>
         </div>
 
-        <!-- KPI Cards -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <div class="bg-white p-5 rounded-xl border border-slate-200">
             <p class="text-xs font-medium text-slate-500 uppercase">Чистий прибуток</p>
@@ -555,7 +565,6 @@
           </div>
         </div>
 
-        <!-- Chart -->
         <div class="bg-white p-6 rounded-xl border border-slate-200 mb-6">
           <div class="flex items-center justify-between mb-4">
             <h2 class="font-semibold text-slate-900 text-sm">Динаміка фінансів (Оренда / Майстерня / Витрати)</h2>
@@ -566,7 +575,6 @@
           </div>
         </div>
 
-        <!-- Urgent Rentals -->
         <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
             <h2 class="font-semibold text-slate-900 text-sm">Потребують уваги (Найближчі та прострочені оплати)</h2>
@@ -577,7 +585,7 @@
           ` : `
             <div class="divide-y divide-slate-100">
               ${urgentRentals.map(r => {
-                const client = state.clients.find(c => c.id === r.client_id) || { name: 'Невідомий', telegram: '' };
+                const client = state.clients.find(c => c.id === r.client_id) || { name: 'Невідомий' };
                 const scooter = state.scooters.find(s => s.id === r.scooter_id) || { code: '—', model: '' };
                 const statusInfo = getRentalStatusInfo(r);
                 return `
@@ -613,18 +621,13 @@
       if (!ctx) return;
       if (financeChartInstance) financeChartInstance.destroy();
 
-      // Group by date
       const map = {};
       txs.forEach(t => {
         if (!map[t.date]) map[t.date] = { rental: 0, workshop: 0, expense: 0 };
         const amt = Number(t.amount || 0);
-        if (t.type === 'expense') {
-          map[t.date].expense += amt;
-        } else if (t.category === 'Майстерня (ремонт)' || t.category === 'Продаж запчастин') {
-          map[t.date].workshop += amt;
-        } else {
-          map[t.date].rental += amt;
-        }
+        if (t.type === 'expense') map[t.date].expense += amt;
+        else if (t.category === 'Майстерня (ремонт)' || t.category === 'Продаж запчастин') map[t.date].workshop += amt;
+        else map[t.date].rental += amt;
       });
 
       const dates = Object.keys(map).sort();
@@ -646,13 +649,8 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: {
-            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
-          },
-          scales: {
-            x: { grid: { display: false } },
-            y: { beginAtZero: true, grid: { color: '#f1f5f9' } }
-          }
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+          scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: '#f1f5f9' } } }
         }
       });
     }
@@ -681,11 +679,9 @@
       const totalInc = filtered.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount || 0), 0);
       const totalExp = filtered.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount || 0), 0);
       const net = totalInc - totalExp;
-
       const allCats = [...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES];
 
       container.innerHTML = `
-        <!-- Summary Cards -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <div class="bg-white p-5 rounded-xl border border-slate-200">
             <p class="text-xs font-medium text-slate-500 uppercase">Оренда (Дохід)</p>
@@ -705,7 +701,6 @@
           </div>
         </div>
 
-        <!-- Filters Bar -->
         <div class="bg-white p-4 rounded-xl border border-slate-200 mb-6 flex flex-wrap items-center gap-3">
           <select onchange="updateFinFilter('period', this.value)" class="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-slate-50">
             <option value="month" ${finFilters.period === 'month' ? 'selected' : ''}>Цей місяць</option>
@@ -714,31 +709,26 @@
             <option value="all" ${finFilters.period === 'all' ? 'selected' : ''}>Весь час</option>
             <option value="custom" ${finFilters.period === 'custom' ? 'selected' : ''}>Свій період</option>
           </select>
-
           <div class="flex items-center gap-1.5 text-xs">
             <input type="date" value="${finFilters.from}" onchange="finFilters.period='custom'; updateFinFilter('from', this.value)" class="px-2.5 py-1.5 border border-slate-200 rounded-lg">
             <span class="text-slate-400">—</span>
             <input type="date" value="${finFilters.to}" onchange="finFilters.period='custom'; updateFinFilter('to', this.value)" class="px-2.5 py-1.5 border border-slate-200 rounded-lg">
           </div>
-
           <select onchange="updateFinFilter('type', this.value)" class="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-white">
             <option value="all" ${finFilters.type === 'all' ? 'selected' : ''}>Всі типи</option>
             <option value="income" ${finFilters.type === 'income' ? 'selected' : ''}>Тільки доходи</option>
             <option value="expense" ${finFilters.type === 'expense' ? 'selected' : ''}>Тільки витрати</option>
           </select>
-
           <select onchange="updateFinFilter('category', this.value)" class="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-white">
             <option value="all" ${finFilters.category === 'all' ? 'selected' : ''}>Всі категорії</option>
             ${allCats.map(c => `<option value="${c}" ${finFilters.category === c ? 'selected' : ''}>${c}</option>`).join('')}
           </select>
-
           <select onchange="updateFinFilter('scooterId', this.value)" class="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-white">
             <option value="all" ${finFilters.scooterId === 'all' ? 'selected' : ''}>Всі скутери</option>
             ${state.scooters.map(s => `<option value="${s.id}" ${finFilters.scooterId === s.id ? 'selected' : ''}>${s.code} — ${s.model}</option>`).join('')}
           </select>
         </div>
 
-        <!-- Transactions Table -->
         <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
           ${filtered.length === 0 ? `
             <div class="p-10 text-center text-sm text-slate-500">За обраними фільтрами операцій немає.</div>
@@ -765,9 +755,7 @@
                   return `
                     <tr class="hover:bg-slate-50/50">
                       <td class="py-3.5 px-4 text-xs text-slate-500 whitespace-nowrap">${t.date}</td>
-                      <td class="py-3.5 px-4">
-                        <span class="px-2.5 py-1 rounded-full text-xs font-medium border ${badgeClass}">${t.category}</span>
-                      </td>
+                      <td class="py-3.5 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-medium border ${badgeClass}">${t.category}</span></td>
                       <td class="py-3.5 px-4 text-slate-700 text-xs max-w-xs">${t.comment || '—'}</td>
                       <td class="py-3.5 px-4 text-xs text-slate-600">
                         ${scooter ? `<div class="font-medium text-slate-800">${scooter.code} (${scooter.model})</div>` : ''}
@@ -791,6 +779,7 @@
       `;
     }
 
+    // --- Rentals Tab ---
     function renderRentals(container) {
       if (state.rentals.length === 0) {
         container.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">Оренд поки немає. Натисніть «Нова оренда», щоб видати перший скутер.</div>`;
@@ -817,7 +806,7 @@
                 return `
                   <tr class="hover:bg-slate-50/50">
                     <td class="py-3.5 px-4">
-                      <div class="font-medium text-slate-900">${client.name}</div>
+                      <button onclick="openClientProfileModal('${r.client_id}')" class="font-medium text-slate-900 hover:underline text-left">${client.name}</button>
                       <div class="text-xs text-slate-500">${client.telegram || client.phone || ''}</div>
                     </td>
                     <td class="py-3.5 px-4">
@@ -829,20 +818,12 @@
                       <div class="font-medium text-slate-900 mt-0.5">До: ${r.next_payment_date}</div>
                     </td>
                     <td class="py-3.5 px-4 font-medium text-slate-900">${r.amount} ₴</td>
-                    <td class="py-3.5 px-4">
-                      <span class="px-2.5 py-1 rounded-full text-xs font-medium ${statusInfo.classes}">${statusInfo.label}</span>
-                    </td>
+                    <td class="py-3.5 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-medium ${statusInfo.classes}">${statusInfo.label}</span></td>
                     <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
                       ${r.status === 'active' ? `
-                        <button onclick="sendTgReminder('${r.id}')" title="Нагадати в Telegram" class="p-1.5 text-slate-500 hover:text-slate-900 rounded-md hover:bg-slate-100">
-                          <i data-lucide="send" class="w-4 h-4"></i>
-                        </button>
-                        <button onclick="extendPayment('${r.id}', '${r.next_payment_date}')" title="Оплачено (+7 днів)" class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-md">
-                          <i data-lucide="check-circle" class="w-4 h-4"></i>
-                        </button>
-                        <button onclick="completeRental('${r.id}', '${r.scooter_id}')" title="Завершити оренду" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-md">
-                          <i data-lucide="log-out" class="w-4 h-4"></i>
-                        </button>
+                        <button onclick="sendTgReminder('${r.id}')" title="Нагадати в Telegram" class="p-1.5 text-slate-500 hover:text-slate-900 rounded-md hover:bg-slate-100"><i data-lucide="send" class="w-4 h-4"></i></button>
+                        <button onclick="extendPayment('${r.id}', '${r.next_payment_date}')" title="Оплачено (+7 днів)" class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-md"><i data-lucide="check-circle" class="w-4 h-4"></i></button>
+                        <button onclick="completeRental('${r.id}', '${r.scooter_id}')" title="Завершити оренду" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-md"><i data-lucide="log-out" class="w-4 h-4"></i></button>
                       ` : '<span class="text-xs text-slate-400">Закрито</span>'}
                     </td>
                   </tr>
@@ -854,6 +835,7 @@
       `;
     }
 
+    // --- Scooters Tab ---
     function renderScooters(container) {
       if (state.scooters.length === 0) {
         container.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">Автопарк порожній. Додайте свій перший скутер.</div>`;
@@ -882,12 +864,8 @@
                   <td class="py-3.5 px-4">${getScooterStatusBadge(s.status)}</td>
                   <td class="py-3.5 px-4 text-right space-x-1">
                     ${s.status !== 'rented' ? `
-                      <button onclick="toggleScooterRepair('${s.id}', '${s.status}')" title="В ремонт / З ремонту" class="p-1.5 text-slate-500 hover:text-amber-600 rounded-md hover:bg-amber-50">
-                        <i data-lucide="wrench" class="w-4 h-4"></i>
-                      </button>
-                      <button onclick="deleteRow('scooters', '${s.id}')" title="Видалити" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50">
-                        <i data-lucide="trash-2" class="w-4 h-4"></i>
-                      </button>
+                      <button onclick="toggleScooterRepair('${s.id}', '${s.status}')" title="В ремонт / З ремонту" class="p-1.5 text-slate-500 hover:text-amber-600 rounded-md hover:bg-amber-50"><i data-lucide="wrench" class="w-4 h-4"></i></button>
+                      <button onclick="deleteRow('scooters', '${s.id}')" title="Видалити" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                     ` : '<span class="text-xs text-slate-400">В оренді</span>'}
                   </td>
                 </tr>
@@ -898,48 +876,272 @@
       `;
     }
 
-    function renderClients(container) {
-      if (state.clients.length === 0) {
-        container.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">База клієнтів порожня. Додайте першого орендаря.</div>`;
-        return;
-      }
-      container.innerHTML = `
-        <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="border-b border-slate-200 bg-slate-50/50 text-xs font-medium text-slate-500 uppercase">
-                <th class="py-3.5 px-4">ПІБ</th>
-                <th class="py-3.5 px-4">Телефон</th>
-                <th class="py-3.5 px-4">Telegram</th>
-                <th class="py-3.5 px-4">Застава</th>
-                <th class="py-3.5 px-4">Примітка</th>
-                <th class="py-3.5 px-4 text-right">Дії</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100 text-sm">
-              ${state.clients.map(c => `
-                <tr class="hover:bg-slate-50/50">
-                  <td class="py-3.5 px-4 font-medium text-slate-900">${c.name}</td>
-                  <td class="py-3.5 px-4 text-slate-600">${c.phone}</td>
-                  <td class="py-3.5 px-4 text-slate-600 font-mono text-xs">${c.telegram || '—'}</td>
-                  <td class="py-3.5 px-4 font-medium text-slate-900">${c.deposit} ₴</td>
-                  <td class="py-3.5 px-4 text-slate-500 text-xs">${c.note || '—'}</td>
-                  <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
-                    <button onclick="copyBotLink('${c.id}')" title="Скопіювати посилання для підключення бота" class="p-1.5 ${c.tg_chat_id ? 'text-emerald-600 hover:bg-emerald-50' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'} rounded-md">
-                      <i data-lucide="bot" class="w-4 h-4"></i>
-                    </button>
-                    <button onclick="deleteRow('clients', '${c.id}')" title="Видалити" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50">
-                      <i data-lucide="trash-2" class="w-4 h-4"></i>
-                    </button>
-                  </td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      `;
+    // --- Clients Tab (Full CRM) ---
+    function setClientFilter(f) {
+      clientFilter = f;
+      render();
     }
 
+    function onClientSearchInput(val) {
+      clientSearch = val;
+      renderClientsTableOnly();
+    }
+
+    function getFilteredClients() {
+      const q = clientSearch.trim().toLowerCase();
+      return state.clients.filter(c => {
+        const activeRental = state.rentals.find(r => r.client_id === c.id && r.status === 'active');
+        if (clientFilter === 'active' && !activeRental) return false;
+        if (clientFilter === 'inactive' && activeRental) return false;
+        if (clientFilter === 'no_bot' && c.tg_chat_id) return false;
+        if (clientFilter === 'blacklist' && !c.is_blacklisted) return false;
+
+        if (q) {
+          const hay = `${c.name || ''} ${c.phone || ''} ${c.backup_phone || ''} ${c.telegram || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderClients(container) {
+      const filterBtn = (key, label) => `
+        <button onclick="setClientFilter('${key}')" class="px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${clientFilter === key ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}">
+          ${label}
+        </button>
+      `;
+
+      container.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <div class="relative w-full sm:w-72">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+            <input id="client-search-input" type="text" value="${clientSearch}" oninput="onClientSearchInput(this.value)" placeholder="Пошук: ПІБ, телефон, TG..." class="w-full pl-9 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-slate-400">
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${filterBtn('all', `Усі (${state.clients.length})`)}
+            ${filterBtn('active', 'В оренді')}
+            ${filterBtn('inactive', 'Без оренди')}
+            ${filterBtn('no_bot', 'Без бота')}
+            ${filterBtn('blacklist', 'Чорний список')}
+          </div>
+        </div>
+
+        <div id="clients-table-wrap" class="bg-white rounded-xl border border-slate-200 overflow-x-auto"></div>
+      `;
+      renderClientsTableOnly();
+    }
+
+    function renderClientsTableOnly() {
+      const wrap = document.getElementById('clients-table-wrap');
+      if (!wrap) return;
+      const list = getFilteredClients();
+
+      if (list.length === 0) {
+        wrap.innerHTML = `<div class="p-10 text-center text-sm text-slate-500">Клієнтів за цим фільтром не знайдено.</div>`;
+        return;
+      }
+
+      wrap.innerHTML = `
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 bg-slate-50/50 text-xs font-medium text-slate-500 uppercase">
+              <th class="py-3.5 px-4">Клієнт</th>
+              <th class="py-3.5 px-4">Контакти</th>
+              <th class="py-3.5 px-4">Статус</th>
+              <th class="py-3.5 px-4">Telegram-бот</th>
+              <th class="py-3.5 px-4">Застава</th>
+              <th class="py-3.5 px-4 text-right">Дії</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-sm">
+            ${list.map(c => {
+              const activeRental = state.rentals.find(r => r.client_id === c.id && r.status === 'active');
+              const scooter = activeRental ? state.scooters.find(s => s.id === activeRental.scooter_id) : null;
+              const docsCount = Array.isArray(c.doc_urls) ? c.doc_urls.length : 0;
+
+              let statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600">Без оренди</span>`;
+              if (c.is_blacklisted) {
+                statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-rose-100 text-rose-700 border border-rose-200">Чорний список</span>`;
+              } else if (activeRental) {
+                statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">В оренді: ${scooter?.code || '—'}</span>`;
+              }
+
+              const avatarHtml = c.photo_url
+                ? `<img src="${c.photo_url}" class="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0">`
+                : `<div class="w-9 h-9 rounded-full bg-slate-100 text-slate-600 font-semibold text-xs flex items-center justify-center shrink-0">${(c.name || '?').slice(0, 2).toUpperCase()}</div>`;
+
+              return `
+                <tr class="${c.is_blacklisted ? 'bg-rose-50/40 hover:bg-rose-50/70' : 'hover:bg-slate-50/50'}">
+                  <td class="py-3.5 px-4">
+                    <div class="flex items-center gap-3">
+                      ${avatarHtml}
+                      <div>
+                        <button onclick="openClientProfileModal('${c.id}')" class="font-medium text-slate-900 hover:text-blue-600 text-left block">${c.name}</button>
+                        <div class="text-xs text-slate-400 flex items-center gap-2">
+                          <span>${c.note || '—'}</span>
+                          ${docsCount > 0 ? `<span class="text-slate-500 font-medium">📎 ${docsCount} док.</span>` : ''}
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3.5 px-4 text-xs">
+                    <div class="text-slate-800 font-medium">${c.phone}</div>
+                    <div class="text-slate-400 font-mono">${c.telegram || '—'}</div>
+                  </td>
+                  <td class="py-3.5 px-4">${statusBadge}</td>
+                  <td class="py-3.5 px-4">
+                    ${c.tg_chat_id
+                      ? '<span class="text-xs font-medium text-emerald-600 flex items-center gap-1">● Підключено</span>'
+                      : '<span class="text-xs text-slate-400">○ Не підключено</span>'}
+                  </td>
+                  <td class="py-3.5 px-4 font-medium text-slate-900">${Number(c.deposit || 0).toLocaleString()} ₴</td>
+                  <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
+                    <button onclick="openClientProfileModal('${c.id}')" title="Картка клієнта" class="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-md"><i data-lucide="id-card" class="w-4 h-4"></i></button>
+                    <button onclick="copyBotLink('${c.id}')" title="Скопіювати посилання для бота" class="p-1.5 ${c.tg_chat_id ? 'text-emerald-600 hover:bg-emerald-50' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'} rounded-md"><i data-lucide="bot" class="w-4 h-4"></i></button>
+                    <button onclick="openClientFormModal('${c.id}')" title="Редагувати" class="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                    <button onclick="deleteRow('clients', '${c.id}')" title="Видалити" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+      lucide.createIcons();
+    }
+
+    // --- Client Profile Modal ---
+    function openClientProfileModal(clientId) {
+      const c = state.clients.find(x => x.id === clientId);
+      if (!c) return;
+
+      const clientRentals = state.rentals.filter(r => r.client_id === c.id);
+      const clientTxs = state.transactions.filter(t => t.client_id === c.id);
+      const totalPaid = clientTxs.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount || 0), 0);
+      const docs = Array.isArray(c.doc_urls) ? c.doc_urls : [];
+
+      const avatarHtml = c.photo_url
+        ? `<a href="${c.photo_url}" target="_blank"><img src="${c.photo_url}" class="w-16 h-16 rounded-2xl object-cover border border-slate-200"></a>`
+        : `<div class="w-16 h-16 rounded-2xl bg-slate-100 text-slate-600 font-bold text-xl flex items-center justify-center">${(c.name || '?').slice(0, 2).toUpperCase()}</div>`;
+
+      document.getElementById('profile-modal-body').innerHTML = `
+        ${c.is_blacklisted ? `
+          <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+            <div class="font-semibold">⛔ Клієнт у чорному списку</div>
+            <div class="mt-0.5">${c.blacklist_reason || 'Причина не вказана'}</div>
+          </div>
+        ` : ''}
+
+        <div class="flex items-start justify-between gap-4">
+          <div class="flex items-center gap-4">
+            ${avatarHtml}
+            <div>
+              <h4 class="text-lg font-bold text-slate-900">${c.name}</h4>
+              <p class="text-xs text-slate-500 mt-0.5">${c.phone} ${c.telegram ? '• ' + c.telegram : ''}</p>
+              <div class="flex flex-wrap gap-2 mt-2">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">Застава: ${Number(c.deposit || 0).toLocaleString()} ₴</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">Всього оплатив: ${totalPaid.toLocaleString()} ₴</span>
+              </div>
+            </div>
+          </div>
+          <button onclick="closeProfileModal(); openClientFormModal('${c.id}')" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 hover:bg-slate-50 flex items-center gap-1.5">
+            <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Редагувати
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-50 p-4 rounded-xl border border-slate-100">
+          <div><span class="text-slate-400">Запасний телефон:</span> <div class="font-medium text-slate-800 mt-0.5">${c.backup_phone || '—'}</div></div>
+          <div><span class="text-slate-400">Адреса проживання:</span> <div class="font-medium text-slate-800 mt-0.5">${c.address || '—'}</div></div>
+          <div class="sm:col-span-2"><span class="text-slate-400">Примітка:</span> <div class="font-medium text-slate-800 mt-0.5">${c.note || '—'}</div></div>
+        </div>
+
+        <!-- Documents Gallery -->
+        <div>
+          <h5 class="text-xs font-semibold text-slate-500 uppercase mb-2">Документи (${docs.length})</h5>
+          ${docs.length === 0 ? `<p class="text-xs text-slate-400">Фото документів ще не завантажені. Натисніть «Редагувати», щоб додати.</p>` : `
+            <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+              ${docs.map((url, idx) => `
+                <div class="relative group rounded-lg overflow-hidden border border-slate-200 aspect-square bg-slate-50">
+                  <a href="${url}" target="_blank" class="block w-full h-full">
+                    <img src="${url}" class="w-full h-full object-cover group-hover:scale-105 transition-transform">
+                  </a>
+                  <button onclick="removeClientDoc('${c.id}', ${idx})" title="Видалити фото" class="absolute top-1 right-1 bg-slate-900/75 text-white p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity">
+                    <i data-lucide="x" class="w-3 h-3"></i>
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+
+        <!-- Rental History -->
+        <div>
+          <h5 class="text-xs font-semibold text-slate-500 uppercase mb-2">Історія оренд (${clientRentals.length})</h5>
+          ${clientRentals.length === 0 ? `<p class="text-xs text-slate-400">Оренд ще не було.</p>` : `
+            <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs">
+              ${clientRentals.map(r => {
+                const sc = state.scooters.find(s => s.id === r.scooter_id);
+                const st = getRentalStatusInfo(r);
+                return `
+                  <div class="p-3 flex items-center justify-between">
+                    <div>
+                      <span class="font-semibold text-slate-800">${sc?.code || '—'} (${sc?.model || ''})</span>
+                      <span class="text-slate-400 ml-2">з ${r.start_date}</span>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full font-medium ${st.classes}">${st.label}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+
+        <!-- Recent Payments -->
+        <div>
+          <h5 class="text-xs font-semibold text-slate-500 uppercase mb-2">Останні оплати (${clientTxs.length})</h5>
+          ${clientTxs.length === 0 ? `<p class="text-xs text-slate-400">Фінансових операцій ще немає.</p>` : `
+            <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs">
+              ${clientTxs.slice(0, 8).map(t => `
+                <div class="p-3 flex items-center justify-between">
+                  <div>
+                    <span class="text-slate-400 mr-2">${t.date}</span>
+                    <span class="font-medium text-slate-800">${t.category}</span>
+                    ${t.comment ? `<span class="text-slate-400 ml-1">— ${t.comment}</span>` : ''}
+                  </div>
+                  <span class="font-semibold ${t.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}">
+                    ${t.type === 'income' ? '+' : '-'}${Number(t.amount).toLocaleString()} ₴
+                  </span>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `;
+
+      const modal = document.getElementById('profile-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeProfileModal() {
+      const modal = document.getElementById('profile-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function removeClientDoc(clientId, docIndex) {
+      if (!confirm('Видалити це фото документа?')) return;
+      const c = state.clients.find(x => x.id === clientId);
+      if (!c) return;
+      const newDocs = (c.doc_urls || []).filter((_, i) => i !== docIndex);
+      await db.from('clients').update({ doc_urls: newDocs }).eq('id', clientId);
+      showToast('Фото видалено');
+      await loadAllData();
+      openClientProfileModal(clientId);
+    }
+
+    // --- Parks Tab ---
     function renderParks(container) {
       container.innerHTML = `
         <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
@@ -989,11 +1191,7 @@
           body: JSON.stringify({ rentalId })
         });
         const data = await res.json();
-        if (data.ok) {
-          showToast(`Нагадування надіслано клієнту ${data.clientName}!`);
-        } else {
-          showToast(data.error || 'Не вдалося надіслати');
-        }
+        showToast(data.ok ? `Нагадування надіслано клієнту ${data.clientName}!` : (data.error || 'Не вдалося надіслати'));
       } catch (e) {
         showToast('Помилка з’єднання з сервером');
       }
@@ -1015,7 +1213,6 @@
       }).eq('id', rentalId);
       if (error) return showToast('Помилка оновлення');
 
-      // Автоматично записуємо дохід у фінанси
       if (rental) {
         const scooter = state.scooters.find(s => s.id === rental.scooter_id);
         await db.from('transactions').insert({
@@ -1069,12 +1266,15 @@
       form.innerHTML = formHtml + `
         <div class="pt-2 flex justify-end gap-2">
           <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Скасувати</button>
-          <button type="submit" class="px-4 py-2 text-sm font-medium bg-slate-900 hover:bg-slate-800 text-white rounded-lg">Зберегти</button>
+          <button type="submit" id="modal-submit-btn" class="px-4 py-2 text-sm font-medium bg-slate-900 hover:bg-slate-800 text-white rounded-lg">Зберегти</button>
         </div>
       `;
       form.onsubmit = async (e) => {
         e.preventDefault();
-        await onSubmit(new FormData(form));
+        const btn = document.getElementById('modal-submit-btn');
+        btn.disabled = true;
+        btn.textContent = 'Збереження...';
+        await onSubmit(new FormData(form), form);
         closeModal();
       };
       const modal = document.getElementById('modal');
@@ -1160,6 +1360,105 @@
       });
     }
 
+    function openClientFormModal(clientId = null) {
+      const c = clientId ? state.clients.find(x => x.id === clientId) : null;
+      const isEdit = !!c;
+
+      openModal(isEdit ? 'Редагувати клієнта' : 'Додати клієнта', `
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">ПІБ</label>
+          <input name="name" required value="${c?.name || ''}" placeholder="Іван Петренко" class="${inputClass}">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Телефон</label>
+            <input name="phone" required value="${c?.phone || ''}" placeholder="+380..." class="${inputClass}">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Запасний телефон</label>
+            <input name="backup_phone" value="${c?.backup_phone || ''}" placeholder="Родич / друг" class="${inputClass}">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Telegram</label>
+            <input name="telegram" value="${c?.telegram || ''}" placeholder="@username" class="${inputClass}">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Застава (₴)</label>
+            <input name="deposit" type="number" value="${c?.deposit ?? 2000}" class="${inputClass}">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Адреса проживання</label>
+          <input name="address" value="${c?.address || ''}" placeholder="вул. ..." class="${inputClass}">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Примітка</label>
+          <input name="note" value="${c?.note || ''}" placeholder="Кур'єр Glovo / Bolt" class="${inputClass}">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Фото клієнта</label>
+            <input id="client-photo-input" type="file" accept="image/*" class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Фото документів (можна кілька)</label>
+            <input id="client-docs-input" type="file" accept="image/*" multiple class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200">
+          </div>
+        </div>
+
+        <div class="p-3 rounded-lg bg-rose-50/70 border border-rose-200 space-y-2">
+          <label class="flex items-center gap-2 text-xs font-medium text-rose-800 cursor-pointer">
+            <input type="checkbox" name="is_blacklisted" ${c?.is_blacklisted ? 'checked' : ''} class="rounded border-rose-300 text-rose-600">
+            Додати в чорний список (заборонити оренду)
+          </label>
+          <input name="blacklist_reason" value="${c?.blacklist_reason || ''}" placeholder="Причина блокування (борг, поломка...)" class="w-full px-2.5 py-1.5 text-xs bg-white border border-rose-200 rounded-md focus:outline-none">
+        </div>
+      `, async (fd) => {
+        let photoUrl = c?.photo_url || null;
+        let docUrls = Array.isArray(c?.doc_urls) ? [...c.doc_urls] : [];
+
+        const photoInput = document.getElementById('client-photo-input');
+        if (photoInput?.files?.[0]) {
+          const uploaded = await uploadClientFile(photoInput.files[0], 'avatars');
+          if (uploaded) photoUrl = uploaded;
+        }
+
+        const docsInput = document.getElementById('client-docs-input');
+        if (docsInput?.files?.length) {
+          for (const file of docsInput.files) {
+            const uploaded = await uploadClientFile(file, 'docs');
+            if (uploaded) docUrls.push(uploaded);
+          }
+        }
+
+        const payload = {
+          park_id: currentProfile.park_id,
+          name: fd.get('name'),
+          phone: fd.get('phone'),
+          backup_phone: fd.get('backup_phone') || null,
+          telegram: fd.get('telegram') || null,
+          address: fd.get('address') || null,
+          deposit: Number(fd.get('deposit') || 0),
+          note: fd.get('note') || null,
+          is_blacklisted: fd.get('is_blacklisted') === 'on',
+          blacklist_reason: fd.get('blacklist_reason') || null,
+          photo_url: photoUrl,
+          doc_urls: docUrls
+        };
+
+        const { error } = isEdit
+          ? await db.from('clients').update(payload).eq('id', c.id)
+          : await db.from('clients').insert(payload);
+
+        if (error) return showToast('Помилка збереження клієнта');
+        showToast(isEdit ? 'Дані клієнта оновлено' : 'Клієнта додано');
+        await loadAllData();
+      });
+    }
+
     function openAddScooterModal() {
       openModal('Додати скутер', `
         <div><label class="block text-xs font-medium text-slate-600 mb-1">Модель</label><input name="model" required placeholder="Yadea G5 Pro" class="${inputClass}"></div>
@@ -1187,36 +1486,11 @@
       });
     }
 
-    function openAddClientModal() {
-      openModal('Додати клієнта', `
-        <div><label class="block text-xs font-medium text-slate-600 mb-1">ПІБ</label><input name="name" required placeholder="Іван Петренко" class="${inputClass}"></div>
-        <div class="grid grid-cols-2 gap-3">
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">Телефон</label><input name="phone" required placeholder="+380..." class="${inputClass}"></div>
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">Telegram</label><input name="telegram" placeholder="@username" class="${inputClass}"></div>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">Застава (₴)</label><input name="deposit" type="number" value="2000" class="${inputClass}"></div>
-          <div><label class="block text-xs font-medium text-slate-600 mb-1">Примітка</label><input name="note" placeholder="Кур'єр Glovo" class="${inputClass}"></div>
-        </div>
-      `, async (fd) => {
-        const { error } = await db.from('clients').insert({
-          park_id: currentProfile.park_id,
-          name: fd.get('name'),
-          phone: fd.get('phone'),
-          telegram: fd.get('telegram'),
-          deposit: Number(fd.get('deposit')),
-          note: fd.get('note')
-        });
-        if (error) return showToast('Помилка збереження');
-        showToast('Клієнта додано');
-        await loadAllData();
-      });
-    }
-
     function openAddRentalModal() {
       const freeScooters = state.scooters.filter(s => s.status === 'free');
+      const allowedClients = state.clients.filter(c => !c.is_blacklisted);
       if (freeScooters.length === 0) return showToast('Немає вільних скутерів для видачі');
-      if (state.clients.length === 0) return showToast('Спочатку додайте хоча б одного клієнта');
+      if (allowedClients.length === 0) return showToast('Немає доступних клієнтів (або всі в чорному списку)');
 
       openModal('Оформити оренду', `
         <div>
@@ -1228,7 +1502,7 @@
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">Клієнт</label>
           <select name="client_id" class="${inputClass}">
-            ${state.clients.map(c => `<option value="${c.id}">${c.name} (${c.phone})</option>`).join('')}
+            ${allowedClients.map(c => `<option value="${c.id}">${c.name} (${c.phone})</option>`).join('')}
           </select>
         </div>
         <div class="grid grid-cols-2 gap-3">
