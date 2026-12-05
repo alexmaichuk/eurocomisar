@@ -85,9 +85,6 @@
           <button onclick="setTab('dashboard')" data-tab="dashboard" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
             <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Дашборд
           </button>
-          <button onclick="setTab('finance')" data-tab="finance" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
-            <i data-lucide="wallet" class="w-4 h-4"></i> Фінанси
-          </button>
           <button onclick="setTab('rentals')" data-tab="rentals" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
             <i data-lucide="calendar-clock" class="w-4 h-4"></i> Оренди
           </button>
@@ -99,6 +96,16 @@
           </button>
           <button onclick="setTab('clients')" data-tab="clients" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
             <i data-lucide="users" class="w-4 h-4"></i> Клієнти
+          </button>
+
+          <div class="pt-4 pb-1 px-3">
+            <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Фінанси</p>
+          </div>
+          <button onclick="setTab('finance_overview')" data-tab="finance_overview" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+            <i data-lucide="wallet" class="w-4 h-4"></i> Огляд
+          </button>
+          <button onclick="setTab('finance_transactions')" data-tab="finance_transactions" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Транзакції
           </button>
         </nav>
 
@@ -132,12 +139,16 @@
     <main class="flex-1 flex flex-col min-w-0">
       <header class="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between sticky top-0 z-10">
         <h1 id="page-title" class="text-lg font-semibold text-slate-900">Дашборд</h1>
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2.5">
           <button onclick="loadAllData()" title="Оновити дані" class="p-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100">
             <i data-lucide="refresh-cw" class="w-4 h-4"></i>
           </button>
+          <button id="header-secondary-btn" class="hidden bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-medium px-3.5 py-2 rounded-lg transition-colors flex items-center gap-2">
+            <i id="header-secondary-icon" data-lucide="settings" class="w-4 h-4"></i>
+            <span id="header-secondary-text">Дія</span>
+          </button>
           <button id="header-action-btn" class="hidden bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors flex items-center gap-2">
-            <i data-lucide="plus" class="w-4 h-4"></i>
+            <i id="header-action-icon" data-lucide="plus" class="w-4 h-4"></i>
             <span id="header-action-text">Додати</span>
           </button>
         </div>
@@ -191,14 +202,17 @@
       'Майстерня (ремонт)',
       'Продаж запчастин',
       'Штраф / Компенсація',
+      'Поповнення рахунку',
       'Інший дохід'
     ];
     const EXPENSE_CATEGORIES = [
       'Запчастини',
       'Ремонт / ТО',
+      'Купівля техніки / АКБ',
       'Оренда приміщення',
       'Зарплата майстра',
       'Реклама',
+      'Виведення коштів',
       'Інша витрата'
     ];
     const PART_CATEGORIES = [
@@ -219,6 +233,12 @@
       'Шолом',
       'Замок / ланцюг'
     ];
+    const ACCOUNT_ICONS = [
+      { key: 'banknote', label: '💵 Готівка' },
+      { key: 'credit-card', label: '💳 Картка / Безготівка' },
+      { key: 'landmark', label: '🏦 Банк / Еквайринг' },
+      { key: 'wallet', label: '👛 Власні кошти / Сейф' }
+    ];
 
     // --- App State ---
     let currentUser = null;
@@ -227,6 +247,7 @@
     let viewMode = 'park';
     let currentTab = 'dashboard';
     let financeChartInstance = null;
+    let overviewChartInstance = null;
 
     let state = {
       scooters: [],
@@ -234,6 +255,7 @@
       clients: [],
       rentals: [],
       transactions: [],
+      accounts: [],
       parks: []
     };
 
@@ -261,6 +283,10 @@
     let dashFrom = formatDate(new Date(today.getFullYear(), today.getMonth(), 1));
     let dashTo = formatDate(today);
 
+    let overviewPeriod = 'month';
+    let overviewFrom = formatDate(new Date(today.getFullYear(), today.getMonth(), 1));
+    let overviewTo = formatDate(today);
+
     let finFilters = {
       period: 'month',
       from: formatDate(new Date(today.getFullYear(), today.getMonth(), 1)),
@@ -268,7 +294,8 @@
       type: 'all',
       category: 'all',
       scooterId: 'all',
-      paymentMethod: 'all'
+      accountId: 'all',
+      search: ''
     };
 
     let scooterSearch = '';
@@ -304,6 +331,91 @@
       return txs.filter(t => t.date >= from && t.date <= to);
     }
 
+    // --- Accounts Helpers ---
+    function resolveTransactionAccount(tx) {
+      if (tx.account_id) {
+        const found = state.accounts.find(a => a.id === tx.account_id);
+        if (found) return found;
+      }
+      if (state.accounts.length > 0) {
+        const isCard = tx.payment_method === 'card';
+        const matched = state.accounts.find(a => {
+          const n = a.name.toLowerCase();
+          return isCard
+            ? (n.includes('карт') || n.includes('безнал') || n.includes('банк') || n.includes('еквайринг'))
+            : (n.includes('готів') || n.includes('каса') || n.includes('налич'));
+        });
+        return matched || state.accounts[0];
+      }
+      return {
+        id: tx.payment_method === 'card' ? 'legacy_card' : 'legacy_cash',
+        name: tx.payment_method === 'card' ? 'Картка' : 'Готівка',
+        icon: tx.payment_method === 'card' ? 'credit-card' : 'banknote',
+        initial_balance: 0
+      };
+    }
+
+    function getAccountBalance(acc) {
+      let bal = Number(acc.initial_balance || 0);
+      state.transactions.forEach(t => {
+        const resolved = resolveTransactionAccount(t);
+        if (resolved.id === acc.id) {
+          const amt = Number(t.amount || 0);
+          if (t.type === 'income') bal += amt;
+          else if (t.type === 'expense') bal -= amt;
+        }
+      });
+      return bal;
+    }
+
+    function getAccountPeriodFlow(acc, periodTxs) {
+      let inc = 0;
+      let exp = 0;
+      periodTxs.forEach(t => {
+        const resolved = resolveTransactionAccount(t);
+        if (resolved.id === acc.id) {
+          const amt = Number(t.amount || 0);
+          if (t.type === 'income') inc += amt;
+          else if (t.type === 'expense') exp += amt;
+        }
+      });
+      return { inc, exp };
+    }
+
+    function getAccountSelectOptions(selectedId = '', legacyMethod = 'cash') {
+      if (state.accounts.length === 0) {
+        return `
+          <option value="legacy_cash" ${legacyMethod !== 'card' ? 'selected' : ''}>💵 Готівка</option>
+          <option value="legacy_card" ${legacyMethod === 'card' ? 'selected' : ''}>💳 Картка</option>
+        `;
+      }
+      let targetId = selectedId;
+      if (!targetId && legacyMethod) {
+        const m = state.accounts.find(a => legacyMethod === 'card'
+          ? (a.name.toLowerCase().includes('карт') || a.name.toLowerCase().includes('безнал') || a.icon === 'credit-card')
+          : (a.name.toLowerCase().includes('готів') || a.name.toLowerCase().includes('каса') || a.icon === 'banknote')
+        );
+        if (m) targetId = m.id;
+      }
+      return state.accounts.map(a => `<option value="${a.id}" ${a.id === targetId ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
+    }
+
+    function parseSelectedAccount(val) {
+      if (!val || val === 'legacy_cash') return { account_id: null, payment_method: 'cash' };
+      if (val === 'legacy_card') return { account_id: null, payment_method: 'card' };
+      const acc = state.accounts.find(a => a.id === val);
+      const isCard = acc && (acc.icon === 'credit-card' || acc.icon === 'landmark' || acc.name.toLowerCase().includes('карт') || acc.name.toLowerCase().includes('безнал'));
+      return { account_id: val, payment_method: isCard ? 'card' : 'cash' };
+    }
+
+    function getAccountBadge(tx) {
+      const acc = resolveTransactionAccount(tx);
+      const isCard = acc.icon === 'credit-card' || acc.icon === 'landmark' || acc.name.toLowerCase().includes('карт') || acc.name.toLowerCase().includes('безнал');
+      return isCard
+        ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 inline-flex items-center gap-1"><i data-lucide="${esc(acc.icon || 'credit-card')}" class="w-3 h-3"></i> ${esc(acc.name)}</span>`
+        : `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200 inline-flex items-center gap-1"><i data-lucide="${esc(acc.icon || 'wallet')}" class="w-3 h-3"></i> ${esc(acc.name)}</span>`;
+    }
+
     function getClientActiveDeposit(clientId) {
       return state.rentals
         .filter(r => r.client_id === clientId && r.status === 'active')
@@ -321,13 +433,6 @@
         return `<span class="text-[11px] font-medium text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">Утримано ${withheld.toLocaleString()} з ${dep.toLocaleString()} ₴</span>`;
       }
       return `<span class="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">Повернуто (${dep.toLocaleString()} ₴)</span>`;
-    }
-
-    function getPaymentMethodBadge(method) {
-      if (method === 'card') {
-        return '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">💳 Картка</span>';
-      }
-      return '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">💵 Готівка</span>';
     }
 
     function renderAccessoriesBadges(accessories) {
@@ -424,9 +529,21 @@
 
       document.getElementById('superadmin-switcher').classList.toggle('hidden', profile.role !== 'superadmin');
 
+      await ensureDefaultAccounts(profile.park_id);
       await loadAllData();
       showScreen('app-screen');
       switchViewMode('park');
+    }
+
+    async function ensureDefaultAccounts(parkId) {
+      if (!parkId) return;
+      const { data, error } = await db.from('accounts').select('id').eq('park_id', parkId);
+      if (!error && Array.isArray(data) && data.length === 0) {
+        await db.from('accounts').insert([
+          { park_id: parkId, name: 'Каса готівки', icon: 'banknote', initial_balance: 0 },
+          { park_id: parkId, name: 'Безготівка / Картка', icon: 'credit-card', initial_balance: 0 }
+        ]);
+      }
     }
 
     async function logout() {
@@ -441,12 +558,13 @@
       if (!currentProfile) return;
 
       const parkId = currentProfile.park_id;
-      const [scootersRes, partsRes, clientsRes, rentalsRes, txRes] = await Promise.all([
+      const [scootersRes, partsRes, clientsRes, rentalsRes, txRes, accRes] = await Promise.all([
         db.from('scooters').select('*').eq('park_id', parkId).order('created_at', { ascending: false }),
         db.from('parts').select('*').or(`park_id.eq.${parkId},park_id.is.null`).order('created_at', { ascending: false }),
         db.from('clients').select('*').eq('park_id', parkId).order('created_at', { ascending: false }),
         db.from('rentals').select('*').eq('park_id', parkId).order('created_at', { ascending: false }),
-        db.from('transactions').select('*').order('date', { ascending: false }).order('created_at', { ascending: false })
+        db.from('transactions').select('*').order('date', { ascending: false }).order('created_at', { ascending: false }),
+        db.from('accounts').select('*').eq('park_id', parkId).order('created_at', { ascending: true })
       ]);
 
       state.scooters = scootersRes.data || [];
@@ -454,6 +572,7 @@
       state.clients = clientsRes.data || [];
       state.rentals = rentalsRes.data || [];
       state.transactions = txRes.data || [];
+      state.accounts = accRes.data || [];
 
       if (currentProfile.role === 'superadmin') {
         const { data: parks } = await db.from('parks').select('*').order('created_at', { ascending: false });
@@ -524,9 +643,17 @@
       const titleEl = document.getElementById('page-title');
       const actionBtn = document.getElementById('header-action-btn');
       const actionText = document.getElementById('header-action-text');
+      const actionIcon = document.getElementById('header-action-icon');
+      const secBtn = document.getElementById('header-secondary-btn');
+      const secText = document.getElementById('header-secondary-text');
+      const secIcon = document.getElementById('header-secondary-icon');
 
       actionBtn.classList.add('hidden');
       actionBtn.onclick = null;
+      actionIcon.setAttribute('data-lucide', 'plus');
+
+      secBtn.classList.add('hidden');
+      secBtn.onclick = null;
 
       if (currentTab === 'dashboard') {
         titleEl.textContent = 'Дашборд';
@@ -534,12 +661,30 @@
         actionText.textContent = 'Додати операцію';
         actionBtn.onclick = () => openAddTransactionModal();
         renderDashboard(container);
-      } else if (currentTab === 'finance') {
-        titleEl.textContent = 'Фінанси та Майстерня';
+      } else if (currentTab === 'finance_overview') {
+        titleEl.textContent = 'Огляд фінансів';
+        secBtn.classList.remove('hidden');
+        secIcon.setAttribute('data-lucide', 'settings');
+        secText.textContent = 'Керування рахунками';
+        secBtn.onclick = openAccountsManagerModal;
+
         actionBtn.classList.remove('hidden');
+        actionIcon.setAttribute('data-lucide', 'list');
+        actionText.textContent = 'Транзакції';
+        actionBtn.onclick = () => setTab('finance_transactions');
+        renderFinanceOverview(container);
+      } else if (currentTab === 'finance_transactions') {
+        titleEl.textContent = `Транзакції (${state.transactions.length})`;
+        secBtn.classList.remove('hidden');
+        secIcon.setAttribute('data-lucide', 'arrow-left-right');
+        secText.textContent = 'Переказ між рахунками';
+        secBtn.onclick = openTransferModal;
+
+        actionBtn.classList.remove('hidden');
+        actionIcon.setAttribute('data-lucide', 'plus');
         actionText.textContent = 'Додати операцію';
         actionBtn.onclick = () => openAddTransactionModal();
-        renderFinance(container);
+        renderFinanceTransactions(container);
       } else if (currentTab === 'rentals') {
         titleEl.textContent = `Оренди (${state.rentals.length})`;
         actionBtn.classList.remove('hidden');
@@ -654,7 +799,7 @@
         <div class="bg-white p-6 rounded-xl border border-slate-200 mb-6">
           <div class="flex items-center justify-between mb-4">
             <h2 class="font-semibold text-slate-900 text-sm">Динаміка фінансів (Оренда / Майстерня / Витрати)</h2>
-            <button onclick="setTab('finance')" class="text-xs font-medium text-slate-500 hover:text-slate-900">Детальний звіт →</button>
+            <button onclick="setTab('finance_overview')" class="text-xs font-medium text-slate-500 hover:text-slate-900">Огляд фінансів →</button>
           </div>
           <div class="h-64 w-full">
             <canvas id="financeChart"></canvas>
@@ -741,7 +886,478 @@
       });
     }
 
-    // --- Finance Tab ---
+    // --- Finance Overview (Огляд фінансів — як на скріншоті) ---
+    function setOverviewPeriod(period) {
+      overviewPeriod = period;
+      if (period !== 'custom') {
+        const range = getDateRange(period);
+        overviewFrom = range.from;
+        overviewTo = range.to;
+      }
+      render();
+    }
+
+    function updateOverviewCustomDates() {
+      overviewPeriod = 'custom';
+      overviewFrom = document.getElementById('ov-from').value;
+      overviewTo = document.getElementById('ov-to').value;
+      render();
+    }
+
+    function getTotalAssetsValue() {
+      const scootersVal = state.scooters.reduce((sum, s) => sum + Number(s.purchase_price || 0), 0);
+      const partsVal = state.parts.reduce((sum, p) => sum + (Number(p.quantity || 0) * Number(p.purchase_price || 0)), 0);
+      return { scootersVal, partsVal, total: scootersVal + partsVal };
+    }
+
+    function openAssetsBreakdownModal() {
+      const assets = getTotalAssetsValue();
+      document.getElementById('profile-modal-title').textContent = 'Вартість усіх активів парку';
+      document.getElementById('profile-modal-body').innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="p-4 rounded-xl border border-slate-200 bg-slate-50">
+            <p class="text-[11px] font-medium text-slate-500 uppercase">Загальна вартість</p>
+            <p class="text-xl font-bold text-amber-600 mt-1">${assets.total.toLocaleString()} ₴</p>
+          </div>
+          <div class="p-4 rounded-xl border border-slate-200 bg-white">
+            <p class="text-[11px] font-medium text-slate-500 uppercase">Скутери (${state.scooters.length} шт.)</p>
+            <p class="text-xl font-bold text-slate-900 mt-1">${assets.scootersVal.toLocaleString()} ₴</p>
+          </div>
+          <div class="p-4 rounded-xl border border-slate-200 bg-white">
+            <p class="text-[11px] font-medium text-slate-500 uppercase">Склад запчастин</p>
+            <p class="text-xl font-bold text-slate-900 mt-1">${assets.partsVal.toLocaleString()} ₴</p>
+          </div>
+        </div>
+
+        <div>
+          <h5 class="text-xs font-semibold text-slate-500 uppercase mb-2">Оцінка автопарку (по ціні закупки)</h5>
+          <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs">
+            ${state.scooters.length === 0 ? `<p class="p-4 text-slate-400">Скутерів ще немає.</p>` : state.scooters.map(s => `
+              <div class="p-3 flex items-center justify-between">
+                <div>
+                  <span class="font-semibold text-slate-900">${esc(s.code)}</span>
+                  <span class="text-slate-500 ml-1.5">${esc(s.model)}</span>
+                </div>
+                <span class="font-semibold text-slate-900">${Number(s.purchase_price || 0).toLocaleString()} ₴</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+      const modal = document.getElementById('profile-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function openAccountTransactions(accountId) {
+      finFilters.accountId = accountId;
+      finFilters.period = overviewPeriod;
+      finFilters.from = overviewFrom;
+      finFilters.to = overviewTo;
+      setTab('finance_transactions');
+    }
+
+    function exportTransactionsCSV(txs) {
+      const headers = ['Дата', 'Тип', 'Категорія', 'Рахунок', 'Опис', 'Скутер', 'Клієнт', 'Сума (₴)'];
+      const rows = txs.map(t => {
+        const acc = resolveTransactionAccount(t);
+        const sc = state.scooters.find(s => s.id === t.scooter_id);
+        const cl = state.clients.find(c => c.id === t.client_id);
+        const sign = t.type === 'income' ? '' : '-';
+        return [
+          t.date,
+          t.type === 'income' ? 'Дохід' : 'Витрата',
+          t.category,
+          acc.name,
+          (t.comment || '').replace(/"/g, '""'),
+          sc ? `${sc.code} ${sc.model}` : '',
+          cl ? cl.name : '',
+          `${sign}${Number(t.amount || 0)}`
+        ].map(v => `"${v}"`).join(';');
+      });
+
+      const csv = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `RentCRM_Finance_${formatDate(new Date())}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Файл для Excel завантажено');
+    }
+
+    function renderFinanceOverview(container) {
+      const range = getDateRange(overviewPeriod, overviewFrom, overviewTo);
+      const periodTxs = filterTransactionsByRange(state.transactions, range.from, range.to);
+
+      const totalIncome = periodTxs.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount || 0), 0);
+      const totalExpense = periodTxs.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount || 0), 0);
+
+      const accountsList = state.accounts.length > 0 ? state.accounts : [
+        { id: 'legacy_cash', name: 'Каса готівки', icon: 'banknote', initial_balance: 0 },
+        { id: 'legacy_card', name: 'Безготівка / Картка', icon: 'credit-card', initial_balance: 0 }
+      ];
+
+      const totalAccountsBalance = accountsList.reduce((s, a) => s + getAccountBalance(a), 0);
+      const assets = getTotalAssetsValue();
+
+      const periodTab = (key, label) => `
+        <button onclick="setOverviewPeriod('${key}')" class="pb-2 text-xs font-medium border-b-2 transition-colors ${
+          overviewPeriod === key ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'
+        }">
+          ${label}
+        </button>
+      `;
+
+      container.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <div class="flex flex-wrap items-center gap-5 border-b border-slate-200">
+            ${periodTab('month', 'Цей місяць')}
+            ${periodTab('prev_month', 'Минулий місяць')}
+            ${periodTab('all', 'Весь час')}
+            ${periodTab('custom', 'Період')}
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-1.5 text-xs">
+              <input id="ov-from" type="date" value="${overviewFrom}" onchange="updateOverviewCustomDates()" class="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-700">
+              <span class="text-slate-400">—</span>
+              <input id="ov-to" type="date" value="${overviewTo}" onchange="updateOverviewCustomDates()" class="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-700">
+            </div>
+            <button onclick="exportTransactionsCSV(filterTransactionsByRange(state.transactions, '${range.from}', '${range.to}'))" class="px-3 py-1.5 text-xs font-medium bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg flex items-center gap-1.5">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Вивантажити Excel
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 Top Summary Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-7">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 flex items-start justify-between">
+            <div>
+              <p class="text-xs font-medium text-slate-500">Доходи за період</p>
+              <p class="text-2xl font-bold text-emerald-600 mt-1.5">${totalIncome.toLocaleString()} ₴</p>
+            </div>
+            <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <i data-lucide="arrow-up" class="w-4 h-4"></i>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl border border-slate-200 flex items-start justify-between">
+            <div>
+              <p class="text-xs font-medium text-slate-500">Витрати за період</p>
+              <p class="text-2xl font-bold text-rose-600 mt-1.5">${totalExpense.toLocaleString()} ₴</p>
+            </div>
+            <div class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+              <i data-lucide="arrow-down" class="w-4 h-4"></i>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl border border-slate-200 flex items-start justify-between">
+            <div>
+              <p class="text-xs font-medium text-slate-500">Баланс на рахунках</p>
+              <p class="text-2xl font-bold ${totalAccountsBalance >= 0 ? 'text-slate-900' : 'text-rose-600'} mt-1.5">${totalAccountsBalance.toLocaleString()} ₴</p>
+              <p class="text-[11px] text-slate-400 mt-1">Активних рахунків: ${accountsList.length}</p>
+            </div>
+            <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <i data-lucide="wallet" class="w-4 h-4"></i>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl border border-slate-200">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-medium text-slate-900">Вартість усіх активів</p>
+              <button onclick="openAssetsBreakdownModal()" class="text-[11px] font-medium text-amber-600 hover:text-amber-700">Детальніше</button>
+            </div>
+            <p class="text-2xl font-bold text-amber-600 mt-1.5">${assets.total.toLocaleString()} ₴</p>
+            <p class="text-[11px] text-slate-400 mt-1 leading-snug">Облікова вартість скутерів, АКБ та запчастин</p>
+          </div>
+        </div>
+
+        <!-- Account Balances Grid -->
+        <div class="mb-7">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold text-slate-900">Залишки по рахунках</h2>
+            <button onclick="openAccountsManagerModal()" class="text-xs font-medium text-slate-500 hover:text-slate-900 flex items-center gap-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Додати / налаштувати рахунок
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            ${accountsList.map(acc => {
+              const bal = getAccountBalance(acc);
+              const flow = getAccountPeriodFlow(acc, periodTxs);
+              return `
+                <div onclick="openAccountTransactions('${acc.id}')" class="bg-white p-5 rounded-xl border border-slate-200 hover:border-slate-300 transition-all cursor-pointer group">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-500 group-hover:text-slate-800">${esc(acc.name)}</span>
+                    <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                      <i data-lucide="${esc(acc.icon || 'wallet')}" class="w-3.5 h-3.5"></i>
+                    </div>
+                  </div>
+                  <p class="text-xl font-bold ${bal >= 0 ? 'text-slate-900' : 'text-rose-600'} mt-2">${bal.toLocaleString()} ₴</p>
+                  <div class="flex items-center gap-3 mt-1.5 text-[11px]">
+                    <span class="text-emerald-600">+${flow.inc.toLocaleString()} ₴</span>
+                    <span class="text-rose-600">-${flow.exp.toLocaleString()} ₴</span>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <!-- Line Chart: Dynamics of Income and Expense -->
+        <div class="bg-white p-6 rounded-xl border border-slate-200">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-semibold text-slate-900">Динаміка доходів і витрат</h2>
+            <button onclick="openAddTransactionModal()" class="text-xs font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Додати операцію
+            </button>
+          </div>
+          <div class="h-64 w-full">
+            <canvas id="overviewLineChart"></canvas>
+          </div>
+        </div>
+      `;
+
+      renderOverviewLineChart(periodTxs, range.from, range.to);
+    }
+
+    function renderOverviewLineChart(txs, fromStr, toStr) {
+      const ctx = document.getElementById('overviewLineChart');
+      if (!ctx) return;
+      if (overviewChartInstance) overviewChartInstance.destroy();
+
+      const map = {};
+      txs.forEach(t => {
+        if (!map[t.date]) map[t.date] = { income: 0, expense: 0 };
+        const amt = Number(t.amount || 0);
+        if (t.type === 'income') map[t.date].income += amt;
+        else if (t.type === 'expense') map[t.date].expense += amt;
+      });
+
+      let dates = Object.keys(map).sort();
+      if (dates.length === 0 && fromStr !== '2020-01-01') {
+        dates = [fromStr, toStr];
+      }
+
+      const labels = dates.length ? dates.map(d => {
+        const p = d.split('-');
+        return p.length === 3 ? `${p[2]}.${p[1]}` : d;
+      }) : ['Немає даних'];
+
+      const incomeData = dates.length ? dates.map(d => map[d]?.income || 0) : [0];
+      const expenseData = dates.length ? dates.map(d => map[d]?.expense || 0) : [0];
+
+      overviewChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Витрата (₴)',
+              data: expenseData,
+              borderColor: '#e11d48',
+              backgroundColor: 'rgba(225, 29, 72, 0.08)',
+              borderWidth: 2,
+              tension: 0.35,
+              pointRadius: 2.5,
+              fill: true
+            },
+            {
+              label: 'Дохід (₴)',
+              data: incomeData,
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16, 185, 129, 0.08)',
+              borderWidth: 2,
+              tension: 0.35,
+              pointRadius: 2.5,
+              fill: true
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, grid: { color: '#f1f5f9' } }
+          }
+        }
+      });
+    }
+
+    // --- Accounts Manager (Керування рахунками) ---
+    function openAccountsManagerModal() {
+      document.getElementById('profile-modal-title').textContent = 'Керування рахунками';
+      document.getElementById('profile-modal-body').innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs">
+          <span class="text-slate-600">Додавайте каси, банківські картки або еквайринг і контролюйте баланс кожного рахунку.</span>
+          <button onclick="closeProfileModal(); openAccountFormModal(null)" class="px-3 py-1.5 bg-slate-900 text-white font-medium rounded-lg hover:bg-slate-800 flex items-center gap-1.5 shrink-0">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Новий рахунок
+          </button>
+        </div>
+
+        <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-sm">
+          ${state.accounts.length === 0 ? `
+            <div class="p-6 text-center text-xs text-slate-400">Рахунків ще не створено. Натисніть «Новий рахунок».</div>
+          ` : state.accounts.map(acc => {
+            const bal = getAccountBalance(acc);
+            return `
+              <div class="p-4 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="${esc(acc.icon || 'wallet')}" class="w-4 h-4"></i>
+                  </div>
+                  <div>
+                    <div class="font-semibold text-slate-900">${esc(acc.name)}</div>
+                    <div class="text-xs text-slate-400">Початковий залишок: ${Number(acc.initial_balance || 0).toLocaleString()} ₴</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-3">
+                  <span class="font-bold ${bal >= 0 ? 'text-slate-900' : 'text-rose-600'}">${bal.toLocaleString()} ₴</span>
+                  <button onclick="closeProfileModal(); openAccountFormModal('${acc.id}')" title="Редагувати" class="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md">
+                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                  </button>
+                  <button onclick="deleteAccount('${acc.id}')" title="Видалити" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      const modal = document.getElementById('profile-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function openAccountFormModal(accountId = null) {
+      const acc = accountId ? state.accounts.find(a => a.id === accountId) : null;
+      const isEdit = !!acc;
+
+      openModal(isEdit ? 'Редагувати рахунок' : 'Новий рахунок', `
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Назва рахунку *</label>
+          <input name="name" required value="${esc(acc?.name)}" placeholder="Напр.: Монобанк ФОП / Каса готівки / Еквайринг" class="${inputClass}">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Тип / Іконка</label>
+            <select name="icon" class="${inputClass}">
+              ${ACCOUNT_ICONS.map(ic => `<option value="${ic.key}" ${(acc?.icon || 'wallet') === ic.key ? 'selected' : ''}>${ic.label}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Початковий баланс (₴)</label>
+            <input name="initial_balance" type="number" step="0.01" value="${acc?.initial_balance ?? 0}" class="${inputClass}">
+          </div>
+        </div>
+      `, async (fd) => {
+        const payload = {
+          park_id: currentProfile.park_id,
+          name: fd.get('name').trim(),
+          icon: fd.get('icon') || 'wallet',
+          initial_balance: Number(fd.get('initial_balance') || 0)
+        };
+
+        const { error } = isEdit
+          ? await db.from('accounts').update(payload).eq('id', acc.id)
+          : await db.from('accounts').insert(payload);
+
+        if (error) return showToast('Помилка збереження рахунку');
+        showToast(isEdit ? 'Рахунок оновлено' : 'Рахунок створено');
+        await loadAllData();
+      });
+    }
+
+    async function deleteAccount(accountId) {
+      if (!confirm('Видалити цей рахунок? Історія транзакцій залишиться в базі.')) return;
+      await db.from('accounts').delete().eq('id', accountId);
+      showToast('Рахунок видалено');
+      await loadAllData();
+      openAccountsManagerModal();
+    }
+
+    function openTransferModal() {
+      if (state.accounts.length < 2) {
+        return showToast('Для переказу потрібно мінімум 2 рахунки');
+      }
+      openModal('Переказ між рахунками', `
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">З рахунку (Списання)</label>
+            <select name="from_account" class="${inputClass}">
+              ${state.accounts.map((a, idx) => `<option value="${a.id}" ${idx === 0 ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">На рахунок (Зарахування)</label>
+            <select name="to_account" class="${inputClass}">
+              ${state.accounts.map((a, idx) => `<option value="${a.id}" ${idx === 1 ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Сума переказу (₴) *</label>
+            <input name="amount" type="number" required min="1" placeholder="5000" class="${inputClass}">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Дата</label>
+            <input name="date" type="date" required value="${formatDate(new Date())}" class="${inputClass}">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Коментар</label>
+          <input name="comment" placeholder="Напр.: Інкасація готівки на картку" class="${inputClass}">
+        </div>
+      `, async (fd) => {
+        const fromId = fd.get('from_account');
+        const toId = fd.get('to_account');
+        if (fromId === toId) return showToast('Оберіть два різні рахунки');
+
+        const amt = Number(fd.get('amount') || 0);
+        const dt = fd.get('date');
+        const note = (fd.get('comment') || '').trim();
+        const fromAcc = state.accounts.find(a => a.id === fromId);
+        const toAcc = state.accounts.find(a => a.id === toId);
+
+        const fromParsed = parseSelectedAccount(fromId);
+        const toParsed = parseSelectedAccount(toId);
+
+        await db.from('transactions').insert([
+          {
+            date: dt,
+            type: 'expense',
+            category: 'Переказ між рахунками',
+            amount: amt,
+            account_id: fromParsed.account_id,
+            payment_method: fromParsed.payment_method,
+            comment: `Переказ на «${toAcc?.name || ''}»${note ? ': ' + note : ''}`
+          },
+          {
+            date: dt,
+            type: 'income',
+            category: 'Переказ між рахунками',
+            amount: amt,
+            account_id: toParsed.account_id,
+            payment_method: toParsed.payment_method,
+            comment: `Переказ із «${fromAcc?.name || ''}»${note ? ': ' + note : ''}`
+          }
+        ]);
+
+        showToast('Переказ між рахунками виконано');
+        await loadAllData();
+      }, 'Виконати переказ');
+    }
+
+    // --- Finance Transactions Tab (Транзакції) ---
     function updateFinFilter(key, val) {
       finFilters[key] = val;
       if (key === 'period' && val !== 'custom') {
@@ -752,48 +1368,62 @@
       render();
     }
 
-    function renderFinance(container) {
+    function renderFinanceTransactions(container) {
       const range = getDateRange(finFilters.period, finFilters.from, finFilters.to);
       let filtered = filterTransactionsByRange(state.transactions, range.from, range.to);
 
       if (finFilters.type !== 'all') filtered = filtered.filter(t => t.type === finFilters.type);
       if (finFilters.category !== 'all') filtered = filtered.filter(t => t.category === finFilters.category);
       if (finFilters.scooterId !== 'all') filtered = filtered.filter(t => t.scooter_id === finFilters.scooterId);
-      if (finFilters.paymentMethod !== 'all') filtered = filtered.filter(t => (t.payment_method || 'cash') === finFilters.paymentMethod);
+      if (finFilters.accountId !== 'all') {
+        filtered = filtered.filter(t => resolveTransactionAccount(t).id === finFilters.accountId);
+      }
+      if (finFilters.search.trim()) {
+        const q = finFilters.search.trim().toLowerCase();
+        filtered = filtered.filter(t => {
+          const sc = state.scooters.find(s => s.id === t.scooter_id);
+          const cl = state.clients.find(c => c.id === t.client_id);
+          const hay = `${t.comment || ''} ${t.category || ''} ${sc?.code || ''} ${sc?.model || ''} ${cl?.name || ''}`.toLowerCase();
+          return hay.includes(q);
+        });
+      }
 
-      const rentalInc = filtered.filter(t => t.type === 'income' && t.category === 'Оренда').reduce((s, t) => s + Number(t.amount || 0), 0);
-      const workshopInc = filtered.filter(t => t.type === 'income' && (t.category === 'Майстерня (ремонт)' || t.category === 'Продаж запчастин')).reduce((s, t) => s + Number(t.amount || 0), 0);
       const totalInc = filtered.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount || 0), 0);
       const totalExp = filtered.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount || 0), 0);
       const net = totalInc - totalExp;
 
-      const cashNet = filtered.filter(t => (t.payment_method || 'cash') === 'cash').reduce((s, t) => s + (t.type === 'income' ? Number(t.amount || 0) : -Number(t.amount || 0)), 0);
-      const cardNet = filtered.filter(t => t.payment_method === 'card').reduce((s, t) => s + (t.type === 'income' ? Number(t.amount || 0) : -Number(t.amount || 0)), 0);
-
-      const allCats = [...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES];
+      const allCats = [...new Set([...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES, 'Переказ між рахунками'])];
+      const accountsList = state.accounts.length > 0 ? state.accounts : [
+        { id: 'legacy_cash', name: 'Каса готівки' },
+        { id: 'legacy_card', name: 'Безготівка / Картка' }
+      ];
 
       container.innerHTML = `
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          <div class="bg-white p-5 rounded-xl border border-slate-200">
-            <p class="text-xs font-medium text-slate-500 uppercase">Оренда (Дохід)</p>
-            <p class="text-2xl font-bold text-emerald-600 mt-1">+${rentalInc.toLocaleString()} ₴</p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+          <div class="bg-white p-4 rounded-xl border border-slate-200 flex items-center justify-between">
+            <div>
+              <p class="text-[11px] font-medium text-slate-500 uppercase">Надходження (за фільтром)</p>
+              <p class="text-xl font-bold text-emerald-600 mt-0.5">+${totalInc.toLocaleString()} ₴</p>
+            </div>
+            <span class="text-xs text-slate-400">${filtered.filter(t => t.type === 'income').length} оп.</span>
           </div>
-          <div class="bg-white p-5 rounded-xl border border-slate-200">
-            <p class="text-xs font-medium text-slate-500 uppercase">Майстерня (Заробіток)</p>
-            <p class="text-2xl font-bold text-blue-600 mt-1">+${workshopInc.toLocaleString()} ₴</p>
+          <div class="bg-white p-4 rounded-xl border border-slate-200 flex items-center justify-between">
+            <div>
+              <p class="text-[11px] font-medium text-slate-500 uppercase">Витрати (за фільтром)</p>
+              <p class="text-xl font-bold text-rose-600 mt-0.5">-${totalExp.toLocaleString()} ₴</p>
+            </div>
+            <span class="text-xs text-slate-400">${filtered.filter(t => t.type === 'expense').length} оп.</span>
           </div>
-          <div class="bg-white p-5 rounded-xl border border-slate-200">
-            <p class="text-xs font-medium text-slate-500 uppercase">Витрати</p>
-            <p class="text-2xl font-bold text-rose-600 mt-1">-${totalExp.toLocaleString()} ₴</p>
-          </div>
-          <div class="bg-white p-5 rounded-xl border border-slate-200">
-            <p class="text-xs font-medium text-slate-500 uppercase">Чистий підсумок</p>
-            <p class="text-2xl font-bold ${net >= 0 ? 'text-slate-900' : 'text-rose-600'} mt-1">${net >= 0 ? '+' : ''}${net.toLocaleString()} ₴</p>
-            <p class="text-[11px] text-slate-500 mt-1">💵 ${cashNet.toLocaleString()} ₴ • 💳 ${cardNet.toLocaleString()} ₴</p>
+          <div class="bg-white p-4 rounded-xl border border-slate-200 flex items-center justify-between">
+            <div>
+              <p class="text-[11px] font-medium text-slate-500 uppercase">Різниця за період</p>
+              <p class="text-xl font-bold ${net >= 0 ? 'text-slate-900' : 'text-rose-600'} mt-0.5">${net >= 0 ? '+' : ''}${net.toLocaleString()} ₴</p>
+            </div>
+            <button onclick="exportTransactionsCSV(${JSON.stringify(filtered).replace(/"/g, '&quot;')})" class="px-2.5 py-1.5 text-xs font-medium border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600">Excel</button>
           </div>
         </div>
 
-        <div class="bg-white p-4 rounded-xl border border-slate-200 mb-6 flex flex-wrap items-center gap-3">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 mb-5 flex flex-wrap items-center gap-2.5">
           <select onchange="updateFinFilter('period', this.value)" class="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-slate-50">
             <option value="month" ${finFilters.period === 'month' ? 'selected' : ''}>Цей місяць</option>
             <option value="prev_month" ${finFilters.period === 'prev_month' ? 'selected' : ''}>Минулий місяць</option>
@@ -806,10 +1436,9 @@
             <span class="text-slate-400">—</span>
             <input type="date" value="${finFilters.to}" onchange="finFilters.period='custom'; updateFinFilter('to', this.value)" class="px-2.5 py-1.5 border border-slate-200 rounded-lg">
           </div>
-          <select onchange="updateFinFilter('paymentMethod', this.value)" class="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-white">
-            <option value="all" ${finFilters.paymentMethod === 'all' ? 'selected' : ''}>Готівка + Картка</option>
-            <option value="cash" ${finFilters.paymentMethod === 'cash' ? 'selected' : ''}>💵 Тільки готівка</option>
-            <option value="card" ${finFilters.paymentMethod === 'card' ? 'selected' : ''}>💳 Тільки картка</option>
+          <select onchange="updateFinFilter('accountId', this.value)" class="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-white">
+            <option value="all" ${finFilters.accountId === 'all' ? 'selected' : ''}>Всі рахунки</option>
+            ${accountsList.map(a => `<option value="${a.id}" ${finFilters.accountId === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
           </select>
           <select onchange="updateFinFilter('type', this.value)" class="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-white">
             <option value="all" ${finFilters.type === 'all' ? 'selected' : ''}>Всі типи</option>
@@ -824,11 +1453,12 @@
             <option value="all" ${finFilters.scooterId === 'all' ? 'selected' : ''}>Всі скутери</option>
             ${state.scooters.map(s => `<option value="${s.id}" ${finFilters.scooterId === s.id ? 'selected' : ''}>${s.code} — ${s.model}</option>`).join('')}
           </select>
+          <input type="text" value="${esc(finFilters.search)}" oninput="updateFinFilter('search', this.value)" placeholder="Пошук по опису..." class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white min-w-[170px]">
         </div>
 
         <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
           ${filtered.length === 0 ? `
-            <div class="p-10 text-center text-sm text-slate-500">За обраними фільтрами операцій немає.</div>
+            <div class="p-10 text-center text-sm text-slate-500">За обраними фільтрами транзакцій немає.</div>
           ` : `
             <table class="w-full text-left border-collapse">
               <thead>
@@ -854,8 +1484,8 @@
                   return `
                     <tr class="hover:bg-slate-50/50">
                       <td class="py-3.5 px-4 text-xs text-slate-500 whitespace-nowrap">${t.date}</td>
-                      <td class="py-3.5 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-medium border ${badgeClass}">${t.category}</span></td>
-                      <td class="py-3.5 px-4 whitespace-nowrap">${getPaymentMethodBadge(t.payment_method)}</td>
+                      <td class="py-3.5 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-medium border ${badgeClass}">${esc(t.category)}</span></td>
+                      <td class="py-3.5 px-4 whitespace-nowrap">${getAccountBadge(t)}</td>
                       <td class="py-3.5 px-4 text-slate-700 text-xs max-w-xs">${esc(t.comment || '—')}</td>
                       <td class="py-3.5 px-4 text-xs text-slate-600">
                         ${scooter ? `<div class="font-medium text-slate-800">${esc(scooter.code)} (${esc(scooter.model)})</div>` : ''}
@@ -989,7 +1619,7 @@
               <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
               <input id="rental-search-input" type="text" value="${esc(rentalSearch)}" oninput="onRentalSearchInput(this.value)" placeholder="Номер оренди, клієнт, TG, скутер..." class="w-full pl-9 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-slate-400">
             </div>
-            <div class="text-xs text-slate-400">Оплата автоматично фіксується у «Фінансах»</div>
+            <div class="text-xs text-slate-400">Оплата автоматично фіксується у «Транзакціях»</div>
           </div>
           <div id="rentals-table-wrap" class="bg-white rounded-xl border border-slate-200 overflow-x-auto"></div>
         ` : `
@@ -1139,7 +1769,7 @@
       `;
     }
 
-    // --- Scooters Tab (Картка, фінанси, окупність, історія ремонтів та оренд) ---
+    // --- Scooters Tab ---
     function onScooterSearchInput(val) {
       scooterSearch = val;
       renderScootersTableOnly();
@@ -1390,7 +2020,7 @@
                       <div class="font-semibold ${amt > 0 ? 'text-rose-600' : 'text-slate-500'}">
                         ${amt > 0 ? `-${amt.toLocaleString()} ₴` : 'Зі складу (0 ₴)'}
                       </div>
-                      <div class="mt-0.5">${getPaymentMethodBadge(t.payment_method)}</div>
+                      <div class="mt-0.5">${getAccountBadge(t)}</div>
                     </div>
                   </div>
                 `;
@@ -1786,7 +2416,7 @@
                       <div class="font-semibold ${isSale ? 'text-emerald-600' : (isBuy ? 'text-rose-600' : 'text-slate-500')}">
                         ${isSale ? '+' : (isBuy ? '-' : '')}${amt.toLocaleString()} ₴
                       </div>
-                      <div class="mt-0.5">${getPaymentMethodBadge(t.payment_method)}</div>
+                      <div class="mt-0.5">${getAccountBadge(t)}</div>
                     </div>
                   </div>
                 `;
@@ -1852,10 +2482,18 @@
           <input name="notes" value="${esc(p?.notes)}" placeholder="Додаткова інформація..." class="${inputClass}">
         </div>
         ${!isEdit ? `
-          <label class="flex items-center gap-2 p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 cursor-pointer">
-            <input type="checkbox" name="record_expense" checked class="rounded border-slate-300 text-slate-900">
-            Записати закупку у «Фінанси» як витрату (ціна закупки × кількість)
-          </label>
+          <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
+            <label class="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+              <input type="checkbox" name="record_expense" checked class="rounded border-slate-300 text-slate-900">
+              Записати закупку у «Транзакції» як витрату (ціна закупки × кількість)
+            </label>
+            <div>
+              <label class="block text-[11px] text-slate-500 mb-1">З якого рахунку оплачено закупку?</label>
+              <select name="account_select" class="${inputClass} bg-white">
+                ${getAccountSelectOptions('', 'cash')}
+              </select>
+            </div>
+          </div>
         ` : ''}
       `, async (fd) => {
         const qty = Number(fd.get('quantity') || 0);
@@ -1883,12 +2521,14 @@
         if (error) return showToast('Помилка збереження запчастини');
 
         if (!isEdit && fd.get('record_expense') === 'on' && qty > 0 && buyPrice > 0) {
+          const accParsed = parseSelectedAccount(fd.get('account_select'));
           await db.from('transactions').insert({
             date: formatDate(new Date()),
             type: 'expense',
             category: 'Запчастини',
             amount: qty * buyPrice,
-            payment_method: 'cash',
+            account_id: accParsed.account_id,
+            payment_method: accParsed.payment_method,
             part_id: savedPart?.id || null,
             part_quantity: qty,
             comment: `Закупка: ${name} (${qty} шт. × ${buyPrice} ₴)`
@@ -1975,9 +2615,8 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">Рахунок</label>
-            <select name="payment_method" class="${inputClass}">
-              <option value="cash">💵 Готівка</option>
-              <option value="card">💳 Картка</option>
+            <select name="account_select" class="${inputClass}">
+              ${getAccountSelectOptions('', 'cash')}
             </select>
           </div>
           <div id="use-part-client-field">
@@ -1996,7 +2635,7 @@
       `, async (fd) => {
         const mode = fd.get('use_mode') || 'sale';
         const useQty = Math.min(maxQty, Math.max(1, Number(fd.get('use_qty') || 1)));
-        const pm = fd.get('payment_method') || 'cash';
+        const accParsed = parseSelectedAccount(fd.get('account_select'));
         const extraNote = (fd.get('comment') || '').trim();
 
         if (mode === 'scooter') {
@@ -2012,7 +2651,8 @@
             type: 'expense',
             category: 'Ремонт / ТО',
             amount: 0,
-            payment_method: pm,
+            account_id: accParsed.account_id,
+            payment_method: accParsed.payment_method,
             scooter_id: scooterId,
             part_id: p.id,
             part_quantity: useQty,
@@ -2029,13 +2669,14 @@
             type: 'income',
             category: 'Продаж запчастин',
             amount: totalAmt,
-            payment_method: pm,
+            account_id: accParsed.account_id,
+            payment_method: accParsed.payment_method,
             client_id: clientId,
             part_id: p.id,
             part_quantity: useQty,
             comment: `Продаж${cl ? ' (' + cl.name + ')' : ' клієнту'}: ${p.name} (${useQty} шт.)${extraNote ? ' — ' + extraNote : ''}`
           });
-          showToast('Продаж записано у «Фінанси», залишок оновлено');
+          showToast('Продаж записано у «Транзакції», залишок оновлено');
         }
 
         await loadAllData();
@@ -2295,7 +2936,7 @@
                   <div>
                     <span class="text-slate-400 mr-2">${t.date}</span>
                     <span class="font-medium text-slate-800">${t.category}</span>
-                    <span class="ml-1.5">${getPaymentMethodBadge(t.payment_method)}</span>
+                    <span class="ml-1.5">${getAccountBadge(t)}</span>
                     ${t.comment ? `<span class="text-slate-400 ml-1">— ${esc(t.comment)}</span>` : ''}
                   </div>
                   <span class="font-semibold whitespace-nowrap ${t.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}">
@@ -2645,21 +3286,21 @@
           </div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Куди прийшла оплата?</label>
-          <select name="payment_method" class="${inputClass}">
-            <option value="cash" ${r.payment_method !== 'card' ? 'selected' : ''}>💵 Готівка</option>
-            <option value="card" ${r.payment_method === 'card' ? 'selected' : ''}>💳 Картка</option>
+          <label class="block text-xs font-medium text-slate-600 mb-1">На який рахунок прийшла оплата?</label>
+          <select name="account_select" class="${inputClass}">
+            ${getAccountSelectOptions(r.account_id, r.payment_method)}
           </select>
         </div>
       `, async (fd) => {
         const nextDate = fd.get('next_payment_date');
         const amt = Number(fd.get('amount') || 0);
-        const pm = fd.get('payment_method') || 'cash';
+        const accParsed = parseSelectedAccount(fd.get('account_select'));
 
         const { error } = await db.from('rentals').update({
           next_payment_date: nextDate,
           amount: amt,
-          payment_method: pm,
+          account_id: accParsed.account_id,
+          payment_method: accParsed.payment_method,
           reminder_sent_date: null,
           screenshot_received_date: null
         }).eq('id', r.id);
@@ -2670,14 +3311,15 @@
           type: 'income',
           category: 'Оренда',
           amount: amt,
-          payment_method: pm,
+          account_id: accParsed.account_id,
+          payment_method: accParsed.payment_method,
           client_id: r.client_id,
           scooter_id: r.scooter_id,
           rental_id: r.id,
           comment: `Продовження оренди (${scooter?.code || 'скутер'}) до ${formatUaDate(nextDate)}`
         });
 
-        showToast('Оренду продовжено та оплату записано у фінанси');
+        showToast('Оренду продовжено та оплату записано у транзакції');
         await loadAllData();
       }, 'Підтвердити оплату');
     }
@@ -2724,14 +3366,13 @@
               </div>
               <div>
                 <label class="block text-xs font-medium text-rose-800 mb-1">Рахунок</label>
-                <select name="payment_method" class="${inputClass} bg-white">
-                  <option value="cash">💵 Готівка</option>
-                  <option value="card">💳 Картка</option>
+                <select name="account_select" class="${inputClass} bg-white">
+                  ${getAccountSelectOptions(r.account_id, r.payment_method)}
                 </select>
               </div>
             </div>
             <div>
-              <label class="block text-xs font-medium text-rose-800 mb-1">Причина (запишеться у «Фінанси» як компенсація)</label>
+              <label class="block text-xs font-medium text-rose-800 mb-1">Причина (запишеться у «Транзакції» як компенсація)</label>
               <input name="deposit_note" placeholder="Напр.: Пошкоджений пластик / не повернув тримач" class="${inputClass} bg-white">
             </div>
           </div>
@@ -2740,7 +3381,7 @@
         const depStatus = fd.get('deposit_status') || 'returned';
         const withheld = depStatus === 'withheld' ? Number(fd.get('deposit_withheld') || 0) : 0;
         const depNote = fd.get('deposit_note') || null;
-        const pm = fd.get('payment_method') || 'cash';
+        const accParsed = parseSelectedAccount(fd.get('account_select'));
 
         await db.from('rentals').update({
           status: 'completed',
@@ -2759,7 +3400,8 @@
             type: 'income',
             category: 'Штраф / Компенсація',
             amount: withheld,
-            payment_method: pm,
+            account_id: accParsed.account_id,
+            payment_method: accParsed.payment_method,
             client_id: r.client_id,
             scooter_id: r.scooter_id,
             rental_id: r.id,
@@ -2767,7 +3409,7 @@
           });
         }
 
-        showToast(withheld > 0 ? `Оренду закрито, утримано ${withheld} ₴ у фінанси` : 'Оренду завершено, заставу повернуто');
+        showToast(withheld > 0 ? `Оренду закрито, утримано ${withheld} ₴ у транзакції` : 'Оренду завершено, заставу повернуто');
         await loadAllData();
       }, 'Завершити оренду');
     }
@@ -2843,9 +3485,8 @@
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">Рахунок</label>
-            <select name="payment_method" class="${inputClass}">
-              <option value="cash">💵 Готівка</option>
-              <option value="card">💳 Картка</option>
+            <select name="account_select" class="${inputClass}">
+              ${getAccountSelectOptions('', 'cash')}
             </select>
           </div>
           <div>
@@ -2886,10 +3527,12 @@
           </div>
         </div>
       `, async (fd) => {
+        const accParsed = parseSelectedAccount(fd.get('account_select'));
         const { error } = await db.from('transactions').insert({
           date: fd.get('date'),
           type: fd.get('type'),
-          payment_method: fd.get('payment_method') || 'cash',
+          account_id: accParsed.account_id,
+          payment_method: accParsed.payment_method,
           category: fd.get('category'),
           amount: Number(fd.get('amount') || 0),
           comment: fd.get('comment') || null,
@@ -2897,7 +3540,7 @@
           client_id: fd.get('client_id') || null
         });
         if (error) return showToast('Помилка збереження операції');
-        showToast('Операцію додано у фінанси');
+        showToast('Операцію додано у транзакції');
         await loadAllData();
       });
     }
@@ -3127,15 +3770,13 @@
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
           <label class="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
             <input type="checkbox" name="record_payment" checked class="rounded border-slate-300 text-slate-900">
-            Оплата отримана зараз — записати у «Фінанси»
+            Оплата отримана зараз — записати у «Транзакції»
           </label>
-          <div class="grid grid-cols-2 gap-2">
-            <label class="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium cursor-pointer">
-              <input type="radio" name="payment_method" value="cash" checked> 💵 Готівка
-            </label>
-            <label class="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium cursor-pointer">
-              <input type="radio" name="payment_method" value="card"> 💳 Картка
-            </label>
+          <div>
+            <label class="block text-[11px] text-slate-500 mb-1">На який рахунок надійшла оплата?</label>
+            <select name="account_select" class="${inputClass} bg-white">
+              ${getAccountSelectOptions('', 'cash')}
+            </select>
           </div>
         </div>
 
@@ -3157,7 +3798,7 @@
         const nextDate = fd.get('next_payment_date');
         const amount = Number(fd.get('amount') || 0);
         const deposit = Number(fd.get('deposit') || 0);
-        const paymentMethod = fd.get('payment_method') || 'cash';
+        const accParsed = parseSelectedAccount(fd.get('account_select'));
         const recordPayment = fd.get('record_payment') === 'on';
         const accessories = fd.getAll('accessories');
 
@@ -3170,7 +3811,8 @@
           amount,
           deposit,
           deposit_status: 'held',
-          payment_method: paymentMethod,
+          account_id: accParsed.account_id,
+          payment_method: accParsed.payment_method,
           accessories,
           status: 'active'
         }).select().single();
@@ -3185,7 +3827,8 @@
             type: 'income',
             category: 'Оренда',
             amount,
-            payment_method: paymentMethod,
+            account_id: accParsed.account_id,
+            payment_method: accParsed.payment_method,
             client_id: clientId,
             scooter_id: scooterId,
             rental_id: inserted?.id || null,
@@ -3193,7 +3836,7 @@
           });
         }
 
-        showToast(recordPayment ? 'Оренду оформлено та оплату записано у фінанси' : 'Оренду оформлено');
+        showToast(recordPayment ? 'Оренду оформлено та оплату записано у транзакції' : 'Оренду оформлено');
         await loadAllData();
       });
     }
